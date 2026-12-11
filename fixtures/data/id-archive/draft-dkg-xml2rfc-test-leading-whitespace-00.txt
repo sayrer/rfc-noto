@@ -1,0 +1,112 @@
+
+
+
+
+test                                                  D. K. Gillmor, Ed.
+Internet-Draft                                               30 May 2025
+Intended status: Informational                                          
+Expires: 1 December 2025
+
+
+           Testing Leading Whitespace in Artwork for XML2RFC
+              draft-dkg-xml2rfc-test-leading-whitespace-00
+
+Abstract
+
+   XML2RFC should produce uniform whitespace in textual artwork
+   elements.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 1 December 2025.
+
+Copyright Notice
+
+   Copyright (c) 2025 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
+
+
+
+
+
+
+
+Gillmor                  Expires 1 December 2025                [Page 1]
+
+Internet-Draft         Testing Leading Whitespace               May 2025
+
+
+Table of Contents
+
+   1.  Test with UTF-8 . . . . . . . . . . . . . . . . . . . . . . .   2
+   2.  Test with US-ASCII  . . . . . . . . . . . . . . . . . . . . .   2
+   3.  Test without leading whitespace . . . . . . . . . . . . . . .   2
+   Author's Address  . . . . . . . . . . . . . . . . . . . . . . . .   2
+
+1.  Test with UTF-8
+
+   This artwork contains some non-ASCII UTF-8 chars:
+
+   └┬╴Root of the tree
+    ├─╴Child A
+    └─╴Child B
+
+2.  Test with US-ASCII
+
+   This artwork contains only US-ASCII:
+
+   \-+- Root of the tree
+     +-- Child A
+     \-- Child B
+
+3.  Test without leading whitespace
+
+   This artwork has no leading whitespace
+
+   A └┬╴Root of the tree
+   B  ├─╴Child A
+   C  └─╴Child B
+
+Author's Address
+
+   Daniel Kahn Gillmor (editor)
+   Email: dkg@fifthhorseman.net
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Gillmor                  Expires 1 December 2025                [Page 2]

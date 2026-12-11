@@ -205,6 +205,17 @@ fn build_subset(family: &Family, codepoints: &[u32]) -> SubsetResult {
 /// Subsetting is HarfBuzz's, which also reduces the CFF outlines of the CJK fonts and
 /// keeps the layout rules (GSUB/GPOS) the kept characters need for shaping.
 pub fn subset_to_woff2(font: &[u8], codepoints: &[u32]) -> Result<Vec<u8>, String> {
+    let sfnt = subset_sfnt(font, codepoints, true)?;
+    // No metadata, maximum Brotli quality, glyf/loca transforms on.
+    woofwoof::compress(&sfnt, "", 11, true).ok_or_else(|| "WOFF2 encoding failed".to_string())
+}
+
+/// Cut a font down to `codepoints` (sorted, distinct), returning an uncompressed TTF/OTF.
+///
+/// With `instance` set, a variable font is cut at its default instance and comes out
+/// static; without it the variation axes are kept, which is what a stand-in for the
+/// original font needs (see `scripts/make-fixtures.sh`).
+pub fn subset_sfnt(font: &[u8], codepoints: &[u32], instance: bool) -> Result<Vec<u8>, String> {
     let blob = hb_subset::Blob::from_bytes(font).map_err(|error| error.to_string())?;
     let face = hb_subset::FontFace::new(blob).map_err(|error| error.to_string())?;
     let mut input = hb_subset::SubsetInput::new().map_err(|error| error.to_string())?;
@@ -218,7 +229,12 @@ pub fn subset_to_woff2(font: &[u8], codepoints: &[u32]) -> Result<Vec<u8>, Strin
     }
     // A variable font (Noto Emoji's weight axis) is cut at its default instance, so the
     // result is a plain static font without the variation tables.
-    for tag in index::variation_axes(font)? {
+    let axes = if instance {
+        index::variation_axes(font)?
+    } else {
+        Vec::new()
+    };
+    for tag in axes {
         // SAFETY: `input` and `face` are live HarfBuzz objects owned by the wrappers above,
         // which outlive this call; the function only reads the face and updates the input.
         let pinned = unsafe {
@@ -246,6 +262,5 @@ pub fn subset_to_woff2(font: &[u8], codepoints: &[u32]) -> Result<Vec<u8>, Strin
             codepoints.len()
         ));
     }
-    // No metadata, maximum Brotli quality, glyf/loca transforms on.
-    woofwoof::compress(&sfnt, "", 11, true).ok_or_else(|| "WOFF2 encoding failed".to_string())
+    Ok(sfnt.to_vec())
 }

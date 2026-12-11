@@ -1,0 +1,21 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The workspace uses edition 2024; make sure the runner's stable toolchain is current.
+      - run: rustup update stable && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      # The tests run on the small examples in fixtures/; nothing is downloaded and
+      # download.sh is never run. HarfBuzz is built from source by the hb-subset crate.
+      - run: cargo test --locked

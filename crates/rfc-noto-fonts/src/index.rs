@@ -15,12 +15,24 @@ pub struct Family {
     /// The face's name: the family directory (`NotoSansHebrew`), or for CJK the directory
     /// plus region (`NotoSansCJKsc`).
     pub name: String,
+    /// The font file the face was read from.
+    pub path: PathBuf,
     pub(crate) data: Vec<u8>,
     /// Sorted codepoints the face has a glyph for.
     codepoints: Vec<u32>,
 }
 
 impl Family {
+    /// The font file's bytes.
+    pub fn data(&self) -> &[u8] {
+        &self.data
+    }
+
+    /// Sorted codepoints the face has a glyph for.
+    pub fn codepoints(&self) -> &[u32] {
+        &self.codepoints
+    }
+
     /// Whether the face has a glyph for `codepoint`.
     pub fn covers(&self, codepoint: u32) -> bool {
         self.codepoints.binary_search(&codepoint).is_ok()
@@ -112,6 +124,7 @@ impl FontIndex {
                 codepoints.dedup();
                 Ok(Family {
                     name,
+                    path,
                     data,
                     codepoints,
                 })

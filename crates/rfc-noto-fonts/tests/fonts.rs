@@ -1,7 +1,9 @@
-//! Tests against the downloaded Noto Sans families. They need `./download.sh fonts`, so
-//! they are ignored by default: run them with `cargo test -- --ignored`.
+//! Font selection and subsetting, run against the stand-in fonts in `fixtures/` (the real
+//! Noto fonts cut down to the characters used here; see `scripts/make-fixtures.sh`).
+//! Nothing is downloaded. To run the same tests against the full download instead:
+//! `RFC_NOTO_FONTS=data/noto-sans cargo test -p rfc-noto-fonts --test fonts`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use rfc_noto_fonts::{DocFonts, FontMaker, TRIANGLE};
@@ -11,9 +13,13 @@ fn maker() -> &'static FontMaker {
     static MAKER: OnceLock<FontMaker> = OnceLock::new();
     MAKER.get_or_init(|| {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        match FontMaker::open(&root.join("data/noto-sans"), &root.join("base-ranges.txt")) {
+        let fonts = match std::env::var_os("RFC_NOTO_FONTS") {
+            Some(dir) => root.join(PathBuf::from(dir)),
+            None => root.join("fixtures/data/noto-sans"),
+        };
+        match FontMaker::open(&fonts, &root.join("base-ranges.txt")) {
             Ok(maker) => maker,
-            Err(error) => panic!("loading the fonts: {error}"),
+            Err(error) => panic!("loading the fonts from {}: {error}", fonts.display()),
         }
     })
 }
@@ -42,7 +48,6 @@ fn summary(fonts: &DocFonts) -> Vec<(&str, String)> {
 }
 
 #[test]
-#[ignore = "needs ./download.sh fonts"]
 fn base_font_characters_and_the_triangle_need_nothing() {
     // ASCII, Latin-1, curly quotes, Greek and Cyrillic are all in the hosted base font.
     let fonts =
@@ -57,7 +62,6 @@ fn base_font_characters_and_the_triangle_need_nothing() {
 }
 
 #[test]
-#[ignore = "needs ./download.sh fonts"]
 fn diagram_characters_come_from_the_mono_family() {
     let fonts = fonts_for("\u{250c}\u{2500}\u{2510} a \u{2192} b");
     assert_eq!(
@@ -74,7 +78,6 @@ fn diagram_characters_come_from_the_mono_family() {
 }
 
 #[test]
-#[ignore = "needs ./download.sh fonts"]
 fn scripts_come_from_their_own_family() {
     let fonts = fonts_for("\u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{633}\u{644}\u{627}\u{645}");
     assert_eq!(
@@ -87,7 +90,6 @@ fn scripts_come_from_their_own_family() {
 }
 
 #[test]
-#[ignore = "needs ./download.sh fonts"]
 fn cjk_region_follows_the_document() {
     // Han alone: Simplified Chinese. The fullwidth comma goes with it.
     let fonts = fonts_for("\u{5b57}\u{ff0c}");
@@ -110,7 +112,6 @@ fn cjk_region_follows_the_document() {
 }
 
 #[test]
-#[ignore = "needs ./download.sh fonts"]
 fn characters_without_a_family_are_reported() {
     // U+0378 is not an assigned character, so no font has it.
     let fonts = fonts_for("\u{378} \u{5b57}");
@@ -119,7 +120,6 @@ fn characters_without_a_family_are_reported() {
 }
 
 #[test]
-#[ignore = "needs ./download.sh fonts"]
 fn emoji_come_from_the_emoji_font_and_nothing_else_does() {
     // The emoji font also has digits and arrows; those still come from their own families.
     let fonts = fonts_for("\u{2705} \u{274c} \u{1f600} 1 \u{2192}");
@@ -152,7 +152,6 @@ fn emoji_come_from_the_emoji_font_and_nothing_else_does() {
 }
 
 #[test]
-#[ignore = "needs ./download.sh fonts"]
 fn tangut_comes_from_its_serif_family() {
     let fonts = fonts_for("\u{17000}\u{17001}");
     assert_eq!(
@@ -162,7 +161,6 @@ fn tangut_comes_from_its_serif_family() {
 }
 
 #[test]
-#[ignore = "needs ./download.sh fonts"]
 fn each_woff2_holds_exactly_its_characters() {
     let fonts =
         fonts_for("\u{2192}\u{2264} \u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{5b57}\u{4e00} \u{915}\u{94d}");
@@ -184,7 +182,6 @@ fn each_woff2_holds_exactly_its_characters() {
 }
 
 #[test]
-#[ignore = "needs ./download.sh fonts"]
 fn the_same_subset_is_built_once() {
     let first = fonts_for("\u{2203}\u{2200}");
     let second = fonts_for("x \u{2200} y \u{2203} caf\u{e9}");

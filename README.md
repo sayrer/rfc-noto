@@ -191,8 +191,16 @@ writes a WOFF2 holding only them.
 
 ### Tests
 
-`cargo test` runs the unit tests. The tests that cut real fonts need the downloaded
-families: `cargo test --release -p rfc-noto-fonts -- --ignored`.
+`cargo test` runs everything, and downloads nothing. The tests use `fixtures/`: a few
+small real documents and the Noto fonts cut down to the characters those tests use (see
+`fixtures/README.md`; `scripts/make-fixtures.sh` rebuilds them from the full download).
+GitHub Actions runs `cargo test` on every push to `main`.
+
+To run the font tests against the full download instead:
+
+```
+RFC_NOTO_FONTS=data/noto-sans cargo test -p rfc-noto-fonts --test fonts
+```
 
 ## Characters with no font
 

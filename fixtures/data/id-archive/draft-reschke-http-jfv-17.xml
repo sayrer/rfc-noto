@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    This XML document is the output of clean-for-DTD.xslt; a tool that strips
+    extensions to RFC 7749 from documents for processing with xml2rfc.
+-->
+<!--TARGET-GENERATOR: 201706-->
+<!--TARGET-VOCABULARY: 2--><rfc category="info" ipr="trust200902" docName="draft-reschke-http-jfv-17">
+
+	
+<!--see https://trac.tools.ietf.org/tools/xml2rfc/trac/ticket/420-->
+<?v3xml2rfc silence="Warning: Setting consensus="true" for IETF STD document"?><front><title>A JSON Encoding for HTTP Field Values</title><author initials="J. F." surname="Reschke" fullname="Julian F. Reschke">
+    <organization abbrev="greenbytes">greenbytes GmbH</organization>
+    <address>
+      <postal>
+        <street>Hafenweg 16</street>
+        <city>Münster</city><code>48155</code>
+        <country>Germany</country>
+      </postal>
+      <email>julian.reschke@greenbytes.de</email>
+      <uri>http://greenbytes.de/tech/webdav/</uri>
+    </address>
+  </author><date year="2025" month="April" day="29"/>
+  
+  
+
+  
+
+  <area>Applications and Real-Time</area>
+  <keyword>HTTP</keyword>
+  <keyword>JSON</keyword>
+  <keyword>Field Value</keyword>
+
+  <abstract>
+    <t>
+      This document establishes a convention for use of JSON-encoded field
+      values in new HTTP fields.
+    </t>
+  </abstract>
+  </front>
+
+  <middle>
+    <section title="We have moved!">
+      <t>
+        Development as Internet Draft has stopped, please see
+        <eref target="https://reschke.github.io/json-fields"/> and
+        <eref target="https://github.com/reschke/json-fields"/>.
+      </t>
+    </section>
+  </middle>
+</rfc>
