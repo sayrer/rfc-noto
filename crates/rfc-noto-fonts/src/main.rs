@@ -5,6 +5,7 @@
 //! - `woff2/<Family>/<hash>.woff2`: each distinct font once, named by its character set
 //! - `manifest.jsonl`: one line per document revision, listing its fonts
 //! - `uncovered.tsv`: characters none of the downloaded families has
+//! - `uncovered-docs.tsv`: the same characters, listed per document revision
 //! - `summary.txt`
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -101,6 +102,7 @@ fn main() -> Result<()> {
     // Each distinct font file once: relative path -> contents.
     let mut files: BTreeMap<String, Arc<[u8]>> = BTreeMap::new();
     let mut uncovered: BTreeMap<u32, u64> = BTreeMap::new();
+    let mut uncovered_docs: Vec<(&DocKey, Vec<u32>)> = Vec::new();
     let mut failures = Vec::new();
     for (key, result) in results {
         let (source, doc, rev) = key;
@@ -113,6 +115,9 @@ fn main() -> Result<()> {
         };
         for &codepoint in &doc_fonts.uncovered {
             *uncovered.entry(codepoint).or_insert(0) += 1;
+        }
+        if !doc_fonts.uncovered.is_empty() {
+            uncovered_docs.push((key, doc_fonts.uncovered.clone()));
         }
         if doc_fonts.fonts.is_empty() {
             continue;
@@ -161,6 +166,7 @@ fn main() -> Result<()> {
     fs::create_dir_all(&out).with_context(|| format!("creating {}", out.display()))?;
     write_manifest(&out.join("manifest.jsonl"), &entries)?;
     write_uncovered(&out.join("uncovered.tsv"), &uncovered)?;
+    write_uncovered_docs(&out.join("uncovered-docs.tsv"), &uncovered_docs)?;
     let summary = summarize(docs.len(), &entries, &files, &uncovered, &failures);
     fs::write(out.join("summary.txt"), &summary)
         .with_context(|| format!("writing {}", out.join("summary.txt").display()))?;
@@ -216,6 +222,27 @@ fn write_manifest(path: &Path, entries: &[ManifestEntry]) -> Result<()> {
 }
 
 /// `codepoint  script  documents`, most documents first.
+/// `source  doc  rev  characters  codepoints`: per document revision, the characters it
+/// uses that no family has. Most characters first.
+fn write_uncovered_docs(path: &Path, docs: &[(&DocKey, Vec<u32>)]) -> Result<()> {
+    let mut sorted: Vec<&(&DocKey, Vec<u32>)> = docs.iter().collect();
+    sorted.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(b.0)));
+    let mut text = String::from("source\tdoc\trev\tcharacters\tcodepoints\n");
+    for ((source, doc, rev), codepoints) in sorted {
+        let list: Vec<String> = codepoints.iter().map(|&cp| format_codepoint(cp)).collect();
+        // Writing to a String cannot fail.
+        let _ = writeln!(
+            text,
+            "{}\t{doc}\t{}\t{}\t{}",
+            source.dir(),
+            rev.as_deref().unwrap_or(""),
+            codepoints.len(),
+            list.join(" ")
+        );
+    }
+    fs::write(path, text).with_context(|| format!("writing {}", path.display()))
+}
+
 fn write_uncovered(path: &Path, uncovered: &BTreeMap<u32, u64>) -> Result<()> {
     let mut sorted: Vec<(u32, u64)> = uncovered.iter().map(|(&cp, &n)| (cp, n)).collect();
     sorted.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));

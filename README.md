@@ -193,3 +193,39 @@ writes a WOFF2 holding only them.
 
 `cargo test` runs the unit tests. The tests that cut real fonts need the downloaded
 families: `cargo test --release -p rfc-noto-fonts -- --ignored`.
+
+## Characters with no font
+
+For RFCs and drafts the gaps in Noto's coverage matter little: only 2,166 characters that
+actually appear in a document lack a font, and 2,148 of those come from one Unicode test
+draft. They are spread over 22 documents, all Internet-Drafts and no RFCs
+(`data/mini-fonts/uncovered-docs.tsv` lists them per revision):
+
+| Document | Revisions | Characters | What they are |
+|---|---|---|---|
+| `draft-rathnayake-xml2rfc-unicode` | 2 | 2,148 | samples of many Unicode scripts, plus unassigned code points |
+| `draft-slevinski-formal-signwriting` | 3 | 7 | unassigned code points: U+40012, U+4001A, U+421CB, U+45841, U+49A2C, U+4B7C5, U+4B809 |
+| `draft-das-safety-first-execution-finality` | 1 | 4 | private-use: U+F8F1, U+F8F2, U+F8F3, U+F8F4 |
+| `draft-das-receipt-gated-iev` | 1 | 3 | private-use: U+10FF92, U+10FFF4, U+10FFF7 |
+| `draft-chapin-additional-reserved-tlds` | 1 | 2 | private-use: U+F0A7, U+F0B7 |
+| `draft-hamarsheh-behave-biav2` | 1 | 2 | private-use: U+F0A7, U+F0B7 |
+| `draft-huang-sfc-service-forwarding-label` | 1 | 2 | private-use: U+F0A7, U+F0B7 |
+| `draft-jankiewicz-v6ops-v4v6biblio` | 4 | 2 | private-use: U+F0A7, U+F0B7 |
+| `draft-xu-mptcp-prmp` | 1 | 2 | private-use: U+F0A7, U+F0B7 |
+| `draft-buckeyne-jsox-format` | 2 | 1 | U+1D11E, the musical G clef |
+| `draft-das-agent-credential-privacy` | 1 | 1 | private-use: U+F0B7 |
+| `draft-das-agent-tool-integrity` | 1 | 1 | private-use: U+F0B7 |
+| `draft-das-ai-safety-evidence-consistency-profiles` | 1 | 1 | private-use: U+F8F1 |
+| `draft-das-cross-device-authority-revocation` | 1 | 1 | private-use: U+F0B7 |
+| `draft-das-cross-platform-ai-interoperability` | 1 | 1 | private-use: U+F0B7 |
+| `draft-das-distributed-effect-recovery` | 1 | 1 | private-use: U+F0B7 |
+| `draft-das-finality-sink-enforcement` | 1 | 1 | private-use: U+F0B7 |
+| `draft-das-hardware-execution-finality` | 1 | 1 | private-use: U+F0B7 |
+| `draft-das-multi-agent-authority-control` | 1 | 1 | private-use: U+F0B7 |
+| `draft-das-protected-transaction-authority` | 1 | 1 | private-use: U+F0B7 |
+| `draft-geng-bmwg-srv6-service-guideline` | 2 | 1 | private-use: U+F09F |
+| `draft-trung-netext-flow-mobility-support` | 1 | 1 | private-use: U+F06C |
+
+Apart from the test draft, nearly all are private-use code points, which have no standard
+glyph in any font. `U+F0B7` and `U+F0A7` are where the Symbol and Wingdings fonts put
+their bullets, which usually means text pasted from a word processor.
