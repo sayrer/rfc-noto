@@ -105,6 +105,23 @@ Output, in `data/chars/`:
 | `codepoints.tsv` | Every codepoint seen: script, occurrences, documents, files |
 | `summary.txt` | Files read and skipped, and how they were decoded |
 
+### Listing the documents
+
+Two scripts print tables from the generated data (Python 3, no dependencies):
+
+```
+scripts/xml-non-ascii.py [--latest] [--source rfc|id] [--limit N]
+scripts/needs-fonts.py   [--latest] [--source rfc|id] [--limit N] [--tsv]
+```
+
+- `xml-non-ascii.py` reads `data/chars/files.jsonl` and lists the XML files with non-ASCII
+  characters in two tables, each sorted by count: letters (of any script, with combining
+  marks) and symbols (everything else: box drawing, arrows, punctuation, spaces).
+- `needs-fonts.py` reads `data/mini-fonts/manifest.jsonl` and lists the document revisions
+  that need mini fonts, with the characters, bytes and families of each.
+
+`--latest` keeps only the newest listed revision of each draft.
+
 ## Building the fonts: `rfc-noto-fonts`
 
 A library, plus a `make-fonts` command that runs it over the scan.
