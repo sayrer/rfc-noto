@@ -154,6 +154,20 @@ punctuation written with them (`、。「」`, the ideographic space, fullwidth 
 spaces between two such characters. Markup ends a run, so a name in an attribute value is
 a run of its own. The font builder decides the language of each run by itself where it can.
 
+### Text marked with a language
+
+For XML files with CJK letters and an `xml:lang` anywhere, the scanner parses the document
+and records the runs that are in an element marked as Chinese, Japanese or Korean, or under
+one, with the language tag in lower case:
+
+```json
+"lang_runs":{"青山学院大学":"ja"}
+```
+
+The nearest `xml:lang` counts, as XML defines it, so one for another language, or an
+empty one, ends the marking. The `xml:lang="en"` on the root of most documents is not
+recorded: it says nothing about the CJK text.
+
 ## Building the fonts: `rfc-noto-fonts`
 
 A library, plus a `make-fonts` command that runs it over the scan.
@@ -189,17 +203,32 @@ character goes to the face of the runs it is found in.
 Kana is always Japanese, Hangul Korean, and Bopomofo Traditional Chinese. For Han, a run
 decides for itself when it can:
 
-1. **It has Kana, Hangul or Bopomofo in it.** 東京タワー is Japanese, 東京 included.
-2. **It is the text of a person whose name is recognised.** Each of the scan's `han_people`
+1. **Its author marked it with a language.** `xml:lang` on the element, or one above it,
+   names the face: `ja` Japanese, `ko` Korean, `zh-Hant` or `zh-TW` Traditional Chinese,
+   `zh-Hans` or `zh-CN` Simplified Chinese, `zh-HK` Hong Kong. Plain `zh` leaves Simplified
+   or Traditional to the characters.
+2. **It has Kana, Hangul or Bopomofo in it.** 東京タワー is Japanese, 東京 included.
+3. **It is the text of a person whose name is recognised.** Each of the scan's `han_people`
    is classified by their Latin name as Japanese, Chinese, Korean or none of them, using
    the [cjk-name-origin](https://github.com/sayrer/cjk-name-origin) crate: 奥 一穂 beside
    "Kazuho Oku" is Japanese. A Chinese name leaves Simplified or Traditional to the
    characters.
-3. **Its Han fits only one national character set.** Each language uses its own selection
+4. **Its Han fits only one national character set.** Each language uses its own selection
    of Han, and had a character set holding it: GB 2312 for Simplified Chinese, Big5 for
    Traditional Chinese, JIS X 0208 for Japanese. 穂 is only in the Japanese set and 刘 only
    in the Simplified Chinese one. Two characters can decide together: 東 is not Simplified
    and 学 is not Traditional, so 東京大学 is Japanese.
+
+Only the first of these is not a guess, and it is how an author can correct a face the
+others get wrong:
+
+```xml
+<organization>Aoyama Gakuin University (<span xml:lang="ja">青山学院大学</span>)</organization>
+```
+
+No document in the archive does this yet. Of 83,431 XML files, 16,584 have `xml:lang` on
+their root element, always for English, and two have it anywhere else, neither on CJK
+text (`cargo run --release -p scan-chars --example xml_lang` lists every use).
 
 A run that cannot decide takes the document's face, found the same way from the whole
 document: Kana anywhere, then the people (each votes with their Han), then the one

@@ -7,6 +7,7 @@ use serde::ser::SerializeSeq;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::doc::{Format, Source};
+use crate::lang::RunLangs;
 use crate::people::HanPerson;
 use crate::runs::RunCounts;
 
@@ -38,6 +39,11 @@ pub struct FileRecord {
     /// `{"奥 一穂": 2}`. Left out when there are none.
     #[serde(skip_serializing_if = "RunCounts::is_empty", default)]
     pub cjk_runs: RunCounts,
+    /// XML only: the runs its author marked as Chinese, Japanese or Korean with
+    /// `xml:lang`, and the language tag of each, as `{"青山学院大学": "ja"}`. Left out when
+    /// there are none.
+    #[serde(skip_serializing_if = "RunLangs::is_empty", default)]
+    pub lang_runs: RunLangs,
 }
 
 /// Every non-ASCII character of a document, over all its revisions and formats.

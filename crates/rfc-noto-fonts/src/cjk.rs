@@ -9,9 +9,13 @@
 //! Kana is always Japanese, Hangul Korean, and Bopomofo Traditional Chinese. For Han, a
 //! run decides for itself when it can:
 //!
-//! 1. it has Kana, Hangul or Bopomofo in it;
-//! 2. it is the text of a person whose name is recognised (see [`crate::names`]);
-//! 3. its Han fits only one national character set (see [`crate::hanset`]).
+//! 1. its author marked it with a language, with `xml:lang`;
+//! 2. it has Kana, Hangul or Bopomofo in it;
+//! 3. it is the text of a person whose name is recognised (see [`crate::names`]);
+//! 4. its Han fits only one national character set (see [`crate::hanset`]).
+//!
+//! The first is the only one that is not a guess, and no document in the archive uses it
+//! yet. It is there so that an author can correct a face the others get wrong.
 //!
 //! A run that cannot decide takes the document's face, which is found the same way from
 //! everything in the document: Kana anywhere, then the people, then the one character set
@@ -22,7 +26,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use rfc_noto_core::{HanPerson, RunCounts, is_cjk_letter};
+use rfc_noto_core::{HanPerson, RunCounts, RunLangs, is_cjk_letter};
 use unicode_script::{Script, UnicodeScript};
 
 use crate::HanRegion;
@@ -37,10 +41,12 @@ pub struct CjkText {
     pub runs: RunCounts,
     /// The people whose entries contain Han characters.
     pub people: Vec<HanPerson>,
+    /// The runs their author marked with a CJK language, and the language tag of each.
+    pub langs: RunLangs,
 }
 
 /// Preference among faces a character is found in equally often, after the document's.
-const FACE_ORDER: [&str; 4] = ["sc", "tc", "jp", "kr"];
+const FACE_ORDER: [&str; 5] = ["sc", "tc", "jp", "kr", "hk"];
 
 /// The face of each CJK character of a document.
 #[derive(Debug, Default)]
@@ -80,7 +86,9 @@ impl CjkFaces {
         // For each character, how often it is found in runs of each face.
         let mut found: BTreeMap<u32, BTreeMap<&'static str, u64>> = BTreeMap::new();
         for (run, &count) in &text.runs {
-            let face = run_face(run, owners.get(run.as_str()).copied()).unwrap_or(document);
+            let language = text.langs.get(run).map(String::as_str);
+            let owner = owners.get(run.as_str()).copied();
+            let face = run_face(run, language, owner).unwrap_or(document);
             for c in run.chars().filter(|&c| c != ' ') {
                 *found
                     .entry(u32::from(c))
@@ -118,9 +126,43 @@ impl CjkFaces {
     }
 }
 
-/// The face a run decides for itself, if it can. `owner` is the region of the person
-/// whose text it is, if it is anyone's.
-fn run_face(run: &str, owner: Option<HanRegion>) -> Option<&'static str> {
+/// The face for text in a language, by its tag in lower case. `None` for a tag that is
+/// not Chinese, Japanese or Korean.
+///
+/// Chinese is told apart by the tag's script or region: `zh-Hant` and `zh-TW` are
+/// Traditional, `zh-Hans`, `zh-CN` and `zh-SG` Simplified, and `zh-HK`, `zh-MO` and
+/// Cantonese (`yue`) Hong Kong's. A tag that says only "Chinese" leaves Simplified or
+/// Traditional to the characters.
+fn language_face(tag: &str, han: impl IntoIterator<Item = char>) -> Option<&'static str> {
+    let mut subtags = tag.split('-');
+    let primary = subtags.next().unwrap_or_default();
+    let rest: Vec<&str> = subtags.collect();
+    let any = |wanted: &[&str]| rest.iter().any(|subtag| wanted.contains(subtag));
+    match primary {
+        "ja" => Some("jp"),
+        "ko" => Some("kr"),
+        "zh" | "cmn" | "yue" | "wuu" | "hak" | "nan" | "lzh" => Some(if any(&["hk", "mo"]) {
+            "hk"
+        } else if any(&["hant", "tw"]) {
+            "tc"
+        } else if any(&["hans", "cn", "sg"]) {
+            "sc"
+        } else if primary == "yue" {
+            "hk"
+        } else {
+            han_face(han, Some(HanRegion::Chinese))
+        }),
+        _ => None,
+    }
+}
+
+/// The face a run decides for itself, if it can. `language` is the tag its author marked
+/// it with, and `owner` the region of the person whose text it is, if it has either.
+fn run_face(run: &str, language: Option<&str>, owner: Option<HanRegion>) -> Option<&'static str> {
+    let han = || run.chars().filter(|c| c.script() == Script::Han);
+    if let Some(face) = language.and_then(|tag| language_face(tag, han())) {
+        return Some(face);
+    }
     let has = |scripts: &[Script]| run.chars().any(|c| scripts.contains(&c.script()));
     if has(&[Script::Hiragana, Script::Katakana]) {
         return Some("jp");
@@ -131,7 +173,6 @@ fn run_face(run: &str, owner: Option<HanRegion>) -> Option<&'static str> {
     if has(&[Script::Bopomofo]) {
         return Some("tc");
     }
-    let han = || run.chars().filter(|c| c.script() == Script::Han);
     match owner {
         // Their name settles the language; for Chinese, the characters say which.
         Some(region) => Some(han_face(han(), Some(region))),
@@ -198,6 +239,7 @@ mod tests {
             CjkText {
                 runs: counts,
                 people,
+                langs: RunLangs::new(),
             },
         )
     }
@@ -282,6 +324,58 @@ mod tests {
         // A name that is not recognised decides nothing.
         let people: &[(&str, &[&str])] = &[("Martin J. Dürst", &["山本"])];
         assert_eq!(faces(&["山本"], people, "山本"), ["sc", "sc"]);
+    }
+
+    #[test]
+    fn a_language_tag_names_its_face() {
+        let face = |tag: &str, han: &str| language_face(tag, han.chars());
+        assert_eq!(face("ja", "東京"), Some("jp"));
+        assert_eq!(face("ja-jp", "東京"), Some("jp"));
+        assert_eq!(face("ko", "洪吉童"), Some("kr"));
+        assert_eq!(face("zh-hant", "水"), Some("tc"));
+        assert_eq!(face("zh-tw", "水"), Some("tc"));
+        assert_eq!(face("zh-hans", "水"), Some("sc"));
+        assert_eq!(face("zh-cn", "陳"), Some("sc"));
+        assert_eq!(face("zh-hk", "水"), Some("hk"));
+        assert_eq!(face("zh-hant-hk", "水"), Some("hk"));
+        assert_eq!(face("yue", "水"), Some("hk"));
+        assert_eq!(face("yue-hans", "水"), Some("sc"));
+        // Only "Chinese": the characters say which.
+        assert_eq!(face("zh", "刘"), Some("sc"));
+        assert_eq!(face("zh", "陳志華"), Some("tc"));
+        assert_eq!(face("cmn", "水"), Some("sc"));
+        // Not a CJK language.
+        assert_eq!(face("en", "水"), None);
+        assert_eq!(face("", "水"), None);
+    }
+
+    #[test]
+    fn a_run_its_author_marked_follows_the_mark_before_anything_else() {
+        // 宮崎駿 alone goes to Traditional Chinese, and 山本 to Simplified. Marked as
+        // Japanese they are Japanese, whatever the names and characters say.
+        let people: &[(&str, &[&str])] = &[("Jiangtao Li", &["山本"])];
+        let (codepoints, mut text) = text(&["宮崎駿", "山本", "東京タワー", "水"], people);
+        let of = |text: &CjkText, characters: &str| -> Vec<&'static str> {
+            let faces = CjkFaces::of_text(&codepoints, text);
+            characters
+                .chars()
+                .map(|c| faces.face(u32::from(c), c.script()).unwrap_or("none"))
+                .collect()
+        };
+        text.langs.insert("宮崎駿".to_string(), "ja".to_string());
+        text.langs.insert("山本".to_string(), "ja".to_string());
+        // Even a run with Kana in it, marked as Chinese by its author.
+        text.langs
+            .insert("東京タワー".to_string(), "zh-hant".to_string());
+        assert_eq!(
+            of(&text, "宮崎駿山本東京"),
+            ["jp", "jp", "jp", "jp", "jp", "tc", "tc"]
+        );
+        // Kana is Japanese all the same, and the unmarked run takes the document's face.
+        assert_eq!(of(&text, "タ水"), ["jp", "jp"]);
+        // A tag that is not a CJK language is no mark at all.
+        text.langs.insert("宮崎駿".to_string(), "en".to_string());
+        assert_eq!(of(&text, "宮"), ["jp"]);
     }
 
     #[test]

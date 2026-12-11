@@ -18,8 +18,8 @@ use clap::Parser;
 use rayon::prelude::*;
 use rfc_noto_core::decode::FALLBACK_LABEL;
 use rfc_noto_core::{
-    CharCounts, DocId, DocRecord, FileRecord, Format, HanPerson, RunCounts, Source, cjk_runs,
-    count_non_ascii, decode, format_codepoint, han_people, is_cjk_letter,
+    CharCounts, DocId, DocRecord, FileRecord, Format, HanPerson, RunCounts, RunLangs, Source,
+    cjk_runs, count_non_ascii, decode, format_codepoint, han_people, is_cjk_letter, lang_runs,
 };
 use unicode_script::{Script, UnicodeScript};
 
@@ -178,6 +178,7 @@ fn scan_file(data: &Path, input: &Input) -> Result<Scanned> {
             encoding: decoded.encoding.to_string(),
             han_people: han_people_of(input.format, &decoded.text, &chars),
             cjk_runs: cjk_runs_of(input.format, &decoded.text, &chars),
+            lang_runs: lang_runs_of(input.format, &decoded.text, &chars),
             chars,
         });
     }
@@ -197,6 +198,22 @@ fn han_people_of(format: Format, text: &str, chars: &CharCounts) -> Vec<HanPerso
         han_people(text)
     } else {
         Vec::new()
+    }
+}
+
+/// The runs of an XML file that its author marked with a CJK language. The file is only
+/// parsed when it has CJK letters and mentions `xml:lang` somewhere.
+fn lang_runs_of(format: Format, text: &str, chars: &CharCounts) -> RunLangs {
+    let has_cjk = || {
+        chars
+            .keys()
+            .filter_map(|&codepoint| char::from_u32(codepoint))
+            .any(is_cjk_letter)
+    };
+    if format == Format::Xml && text.contains("xml:lang") && has_cjk() {
+        lang_runs(text)
+    } else {
+        RunLangs::new()
     }
 }
 

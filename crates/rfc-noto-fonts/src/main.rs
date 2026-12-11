@@ -184,7 +184,8 @@ fn main() -> Result<()> {
 #[derive(Default)]
 struct Document {
     codepoints: BTreeSet<u32>,
-    /// Its runs of CJK text, and the people of its XML whose entries contain Han.
+    /// Its runs of CJK text, the people of its XML whose entries contain Han, and the
+    /// runs its author marked with a language.
     cjk: CjkText,
 }
 
@@ -207,6 +208,9 @@ fn document_characters(path: &Path) -> Result<BTreeMap<DocKey, Document>> {
             .or_default();
         document.codepoints.extend(record.chars.keys().copied());
         document.cjk.people.extend(record.han_people);
+        for (run, language) in record.lang_runs {
+            document.cjk.langs.entry(run).or_insert(language);
+        }
         for (run, count) in record.cjk_runs {
             *document.cjk.runs.entry(run).or_insert(0) += count;
         }

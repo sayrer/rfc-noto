@@ -149,6 +149,7 @@ fn each_run_of_text_gets_its_own_face() {
     let text = |runs: &[&str]| CjkText {
         runs: runs.iter().map(|run| (run.to_string(), 1)).collect(),
         people: Vec::new(),
+        langs: Default::default(),
     };
     let fonts = |runs: &[&str]| {
         let codepoints = runs.concat().chars().map(u32::from).collect::<Vec<_>>();
@@ -215,4 +216,33 @@ fn tangut_comes_from_its_serif_family() {
         summary(&fonts),
         [("NotoSerifTangut", "\u{17000}\u{17001}".to_string())]
     );
+}
+
+#[test]
+fn text_marked_with_a_language_gets_that_languages_face() {
+    // U+5B57 is in every character set and would be Simplified Chinese by itself. Marked
+    // with xml:lang, it is drawn as its author says.
+    let face = |language: &str| {
+        let text = CjkText {
+            runs: [("\u{5b57}".to_string(), 1)].into_iter().collect(),
+            people: Vec::new(),
+            langs: [("\u{5b57}".to_string(), language.to_string())]
+                .into_iter()
+                .collect(),
+        };
+        let fonts = match maker().fonts_for_text([0x5b57], &text) {
+            Ok(fonts) => fonts,
+            Err(error) => panic!("fonts for {language}: {error}"),
+        };
+        summary(&fonts)
+            .into_iter()
+            .map(|(family, _)| family.to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(face("ja"), ["NotoSansCJKjp"]);
+    assert_eq!(face("ko"), ["NotoSansCJKkr"]);
+    assert_eq!(face("zh-hant"), ["NotoSansCJKtc"]);
+    assert_eq!(face("zh-hk"), ["NotoSansCJKhk"]);
+    assert_eq!(face("zh"), ["NotoSansCJKsc"]);
+    assert_eq!(face("en"), ["NotoSansCJKsc"]);
 }
