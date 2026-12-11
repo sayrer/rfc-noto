@@ -89,6 +89,8 @@ Reads every `.txt`, `.xml` and `.html` file in `data/rfc-archive` and `data/id-a
 
 - Character references in XML and HTML (`&#x5B57;`, `&eacute;`) are decoded and counted
   as the characters they stand for.
+- XML and HTML comments are skipped: text an author left commented out is never displayed
+  and needs no font. A `<!--` that is never closed is not treated as a comment.
 - Files that are not valid UTF-8 are decoded with the encoding they declare, or as
   Windows-1252 if they declare none. Those guessed decodes are labelled
   `windows-1252-fallback` in the output.

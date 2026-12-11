@@ -9,16 +9,24 @@ const MAX_REFERENCE_LEN: usize = 40;
 
 /// Add every character above U+007F in `text` to `counts`.
 ///
-/// With `markup` set, numeric and named character references (`&#233;`, `&#xE9;`,
-/// `&eacute;`) are decoded and counted as the characters they stand for. The text is not
-/// parsed as XML or HTML, so malformed markup cannot hide a character; the price is that
-/// comments and attribute values are counted too.
+/// With `markup` set, the text is XML or HTML:
+///
+/// - numeric and named character references (`&#233;`, `&#xE9;`, `&eacute;`) are decoded
+///   and counted as the characters they stand for;
+/// - comments (`<!-- ... -->`) are skipped, since nothing in them is ever displayed.
+///
+/// The text is not otherwise parsed, so malformed markup cannot hide a character: a
+/// `<!--` that is never closed is not a comment, and what follows it is counted. Attribute
+/// values and entity declarations are counted too.
 pub fn count_non_ascii(text: &str, markup: bool, counts: &mut CharCounts) {
     let bytes = text.as_bytes();
     let mut i = 0;
     while i < bytes.len() {
         let byte = bytes[i];
-        if byte == b'&' && markup {
+        if byte == b'<' && markup {
+            // A comment ends with an ASCII `>`, so the index after it is a char boundary.
+            i = comment_end(bytes, i).unwrap_or(i + 1);
+        } else if byte == b'&' && markup {
             if let Some(end) = reference_end(bytes, i) {
                 // `i` is an ASCII `&` and `end` an ASCII `;`, so both are char boundaries.
                 let reference = &text[i..=end];
@@ -44,6 +52,16 @@ pub fn count_non_ascii(text: &str, markup: bool, counts: &mut CharCounts) {
             i += c.len_utf8();
         }
     }
+}
+
+/// Index just past the `-->` closing a comment that starts at `start`, if `start` opens
+/// one and it is closed.
+fn comment_end(bytes: &[u8], start: usize) -> Option<usize> {
+    const OPEN: &[u8] = b"<!--";
+    const CLOSE: &[u8] = b"-->";
+    let body = bytes[start..].strip_prefix(OPEN)?;
+    let close = body.windows(CLOSE.len()).position(|w| w == CLOSE)?;
+    Some(start + OPEN.len() + close + CLOSE.len())
 }
 
 /// Index of the `;` closing a reference that starts at `start`, if one is close enough
@@ -105,6 +123,36 @@ mod tests {
         assert_eq!(counts("AT&T said &#233;", true), [(0xE9, 1)]);
         // A literal after a stray ampersand is still counted.
         assert_eq!(counts("&\u{e9};", true), [(0xE9, 1)]);
+    }
+
+    #[test]
+    fn comments_are_skipped_in_markup() {
+        assert!(counts("<!-- \u{5B57} &#233; &eacute; -->", true).is_empty());
+        assert_eq!(
+            counts("\u{e9}<!-- \u{5B57} -->\u{ef}<!---->\u{e9}", true),
+            [(0xE9, 2), (0xEF, 1)]
+        );
+        // A comment ends at the first `-->`, over any number of lines.
+        assert_eq!(
+            counts("<!--\n<t>\u{5B57}</t>\n-- > -->\u{e9}-->", true),
+            [(0xE9, 1)]
+        );
+        // The shortest comments: `<!-->` is not one, since its `-->` would overlap `<!--`.
+        assert_eq!(counts("<!-->\u{5B57}-->\u{e9}", true), [(0xE9, 1)]);
+    }
+
+    #[test]
+    fn comments_are_not_skipped_in_text() {
+        assert_eq!(counts("<!-- \u{5B57} -->", false), [(0x5B57, 1)]);
+    }
+
+    #[test]
+    fn unterminated_comment_hides_nothing() {
+        assert_eq!(
+            counts("<!-- \u{5B57} &#233;", true),
+            [(0xE9, 1), (0x5B57, 1)]
+        );
+        assert_eq!(counts("<!- \u{5B57} -->", true), [(0x5B57, 1)]);
     }
 
     #[test]
