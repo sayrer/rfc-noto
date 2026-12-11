@@ -78,7 +78,10 @@ mod tests {
 
     #[test]
     fn literal_characters_are_counted() {
-        assert_eq!(counts("caf\u{e9} na\u{ef}ve caf\u{e9}", false), [(0xE9, 2), (0xEF, 1)]);
+        assert_eq!(
+            counts("caf\u{e9} na\u{ef}ve caf\u{e9}", false),
+            [(0xE9, 2), (0xEF, 1)]
+        );
         assert_eq!(counts("\u{5B57}", true), [(0x5B57, 1)]);
     }
 

@@ -78,7 +78,7 @@ impl MiniFont {
 pub struct DocFonts {
     /// One font per source family, in family-name order. Their character sets are disjoint.
     pub fonts: Vec<MiniFont>,
-    /// Sorted characters that no Noto Sans family has a glyph for (emoji, for example).
+    /// Sorted characters that no loaded family has a glyph for (unassigned code points, for example).
     pub uncovered: Vec<u32>,
 }
 
@@ -214,6 +214,18 @@ pub fn subset_to_woff2(font: &[u8], codepoints: &[u32]) -> Result<Vec<u8>, Strin
             let c = char::from_u32(codepoint)
                 .ok_or_else(|| format!("U+{codepoint:04X} is not a character"))?;
             wanted.insert(c);
+        }
+    }
+    // A variable font (Noto Emoji's weight axis) is cut at its default instance, so the
+    // result is a plain static font without the variation tables.
+    for tag in index::variation_axes(font)? {
+        // SAFETY: `input` and `face` are live HarfBuzz objects owned by the wrappers above,
+        // which outlive this call; the function only reads the face and updates the input.
+        let pinned = unsafe {
+            hb_subset::sys::hb_subset_input_pin_axis_to_default(input.as_raw(), face.as_raw(), tag)
+        };
+        if pinned == 0 {
+            return Err("a variation axis could not be pinned to its default".to_string());
         }
     }
     let subset = input

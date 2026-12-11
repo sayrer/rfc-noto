@@ -23,7 +23,10 @@ pub struct FileRecord {
     /// Encoding the file was decoded as; see [`crate::decode::FALLBACK_LABEL`].
     pub encoding: String,
     /// `[["U+00E9", 12], ...]`, ordered by codepoint.
-    #[serde(serialize_with = "serialize_counts", deserialize_with = "deserialize_counts")]
+    #[serde(
+        serialize_with = "serialize_counts",
+        deserialize_with = "deserialize_counts"
+    )]
     pub chars: CharCounts,
 }
 
@@ -34,7 +37,10 @@ pub struct DocRecord {
     pub source: Source,
     /// Number of files of this document that had non-ASCII characters.
     pub files: u64,
-    #[serde(serialize_with = "serialize_counts", deserialize_with = "deserialize_counts")]
+    #[serde(
+        serialize_with = "serialize_counts",
+        deserialize_with = "deserialize_counts"
+    )]
     pub chars: CharCounts,
 }
 

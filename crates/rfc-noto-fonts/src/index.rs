@@ -34,6 +34,9 @@ const CJK_REGIONS: [&str; 5] = ["jp", "kr", "sc", "tc", "hk"];
 const DEFAULT_CJK_REGION: &str = "sc";
 /// The monospaced CJK variant is never chosen.
 const SKIPPED_DIRS: [&str; 1] = ["NotoSansMonoCJK"];
+/// Emoji also contain digits and arrows other families cover properly, so the emoji font
+/// is only used for characters nothing else has.
+const EMOJI_FAMILY: &str = "NotoEmoji";
 /// The base family: what the hosted base font is cut from.
 pub(crate) const BASE_FAMILY: &str = "NotoSans";
 
@@ -78,7 +81,15 @@ impl FontIndex {
                     faces.push((face, path));
                 }
             } else {
-                let path = entry.path().join(format!("{name}-Regular.ttf"));
+                // A family is its static Regular face, or failing that its variable font
+                // (Noto Emoji ships only as `NotoEmoji[wght].ttf`), cut at the default weight.
+                let regular = entry.path().join(format!("{name}-Regular.ttf"));
+                let variable = entry.path().join(format!("{name}[wght].ttf"));
+                let path = if !regular.exists() && variable.exists() {
+                    variable
+                } else {
+                    regular
+                };
                 faces.push((name, path));
             }
         }
@@ -209,9 +220,11 @@ impl FontIndex {
     /// The family for the character's script, if it exists and has the glyph.
     fn script_family(&self, codepoint: u32, script: Script, cjk: Option<usize>) -> Option<usize> {
         match script {
-            Script::Han | Script::Hiragana | Script::Katakana | Script::Hangul | Script::Bopomofo => {
-                cjk.filter(|&index| self.families[index].covers(codepoint))
-            }
+            Script::Han
+            | Script::Hiragana
+            | Script::Katakana
+            | Script::Hangul
+            | Script::Bopomofo => cjk.filter(|&index| self.families[index].covers(codepoint)),
             // Noto Sans itself covers more Latin, Greek and Cyrillic than the ranges the
             // hosted base font serves.
             Script::Latin | Script::Greek | Script::Cyrillic => {
@@ -224,7 +237,11 @@ impl FontIndex {
                     .chars()
                     .filter(char::is_ascii_alphanumeric)
                     .collect();
-                self.first_covering(codepoint, &[&format!("NotoSans{name}")])
+                // A few scripts (Tangut) exist only as a Serif family.
+                self.first_covering(
+                    codepoint,
+                    &[&format!("NotoSans{name}"), &format!("NotoSerif{name}")],
+                )
             }
         }
     }
@@ -236,14 +253,20 @@ impl FontIndex {
             .find(|&index| self.families[index].covers(codepoint))
     }
 
-    /// Any family with the glyph, in name order. Of the CJK faces only one is considered:
+    /// Any family with the glyph, in name order, with the emoji font last. Of the CJK faces only one is considered:
     /// the document's own, or the default region when the document has no CJK script but
     /// still uses a character only those faces have (a fullwidth digit, for example).
     fn any_covering(&self, codepoint: u32, cjk: Option<usize>) -> Option<usize> {
         let cjk = cjk.or_else(|| self.family_index(&format!("{CJK_DIR}{DEFAULT_CJK_REGION}")));
-        self.families.iter().enumerate().position(|(index, family)| {
-            (Some(index) == cjk || !family.name.starts_with(CJK_DIR)) && family.covers(codepoint)
-        })
+        self.families
+            .iter()
+            .enumerate()
+            .position(|(index, family)| {
+                (Some(index) == cjk || !family.name.starts_with(CJK_DIR))
+                    && family.name != EMOJI_FAMILY
+                    && family.covers(codepoint)
+            })
+            .or_else(|| self.first_covering(codepoint, &[EMOJI_FAMILY]))
     }
 }
 
@@ -254,5 +277,15 @@ pub(crate) fn cmap_codepoints(data: &[u8]) -> Result<Vec<u32>, String> {
         .charmap()
         .mappings()
         .map(|(codepoint, _)| codepoint)
+        .collect())
+}
+
+/// The tags of a font's variation axes, as HarfBuzz tags; empty for a static font.
+pub(crate) fn variation_axes(data: &[u8]) -> Result<Vec<u32>, String> {
+    let font = FontRef::new(data).map_err(|error| error.to_string())?;
+    Ok(font
+        .axes()
+        .iter()
+        .map(|axis| u32::from_be_bytes(axis.tag().to_be_bytes()))
         .collect())
 }

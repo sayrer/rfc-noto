@@ -100,7 +100,9 @@ fn main() -> Result<()> {
     let docs = merge_docs(&records);
     write_jsonl(&out.join("docs.jsonl"), &docs)?;
     write_codepoints(&out.join("codepoints.tsv"), &records, &docs)?;
-    let summary = summarize(&inputs, &skipped, &missing, &stats, &records, &docs, &failures);
+    let summary = summarize(
+        &inputs, &skipped, &missing, &stats, &records, &docs, &failures,
+    );
     fs::write(out.join("summary.txt"), &summary)
         .with_context(|| format!("writing {}", out.join("summary.txt").display()))?;
     print!("{summary}");
@@ -189,7 +191,10 @@ struct Stats {
 
 impl Stats {
     fn add(&mut self, scanned: &Scanned) {
-        *self.read.entry((scanned.source, scanned.format)).or_insert(0) += 1;
+        *self
+            .read
+            .entry((scanned.source, scanned.format))
+            .or_insert(0) += 1;
         if let Some(encoding) = scanned.encoding {
             *self
                 .encodings
@@ -260,7 +265,8 @@ fn write_codepoints(path: &Path, records: &[FileRecord], docs: &[DocRecord]) -> 
     let file = File::create(path).with_context(|| format!("creating {}", path.display()))?;
     let mut writer = BufWriter::new(file);
     let write_error = || format!("writing {}", path.display());
-    writeln!(writer, "codepoint\tscript\toccurrences\tdocuments\tfiles").with_context(write_error)?;
+    writeln!(writer, "codepoint\tscript\toccurrences\tdocuments\tfiles")
+        .with_context(write_error)?;
     for (codepoint, row) in rows {
         let script = char::from_u32(codepoint).map_or("Unknown", |c| c.script().full_name());
         writeln!(
@@ -288,7 +294,9 @@ fn summarize(
 ) -> String {
     let mut s = String::new();
     // Writing to a String cannot fail.
-    let _ = summarize_into(&mut s, inputs, skipped, missing, stats, records, docs, failures);
+    let _ = summarize_into(
+        &mut s, inputs, skipped, missing, stats, records, docs, failures,
+    );
     s
 }
 
@@ -305,7 +313,11 @@ fn summarize_into(
     failures: &[String],
 ) -> std::fmt::Result {
     let total_skipped: u64 = skipped.values().sum();
-    writeln!(s, "directory entries: {}", inputs.len() as u64 + total_skipped)?;
+    writeln!(
+        s,
+        "directory entries: {}",
+        inputs.len() as u64 + total_skipped
+    )?;
     writeln!(s, "files read:        {}", inputs.len())?;
     writeln!(s, "entries skipped:   {total_skipped}")?;
     writeln!(s, "files that could not be read: {}", failures.len())?;
@@ -313,13 +325,21 @@ fn summarize_into(
         writeln!(s, "missing directory: {}", dir.display())?;
     }
 
-    writeln!(s, "\nfiles read, by source and format (with non-ASCII characters):")?;
+    writeln!(
+        s,
+        "\nfiles read, by source and format (with non-ASCII characters):"
+    )?;
     for (&(source, format), &read) in &stats.read {
         let with = records
             .iter()
             .filter(|r| r.source == source && r.format == format)
             .count();
-        writeln!(s, "  {:<12} {:<5} {read:>7} ({with})", source.dir(), format_name(format))?;
+        writeln!(
+            s,
+            "  {:<12} {:<5} {read:>7} ({with})",
+            source.dir(),
+            format_name(format)
+        )?;
     }
 
     writeln!(s, "\nfiles with non-ASCII bytes, by how they were decoded:")?;
@@ -348,9 +368,17 @@ fn summarize_into(
         .iter()
         .flat_map(|doc| doc.chars.keys().copied())
         .collect();
-    writeln!(s, "\nfiles with non-ASCII characters:     {}", records.len())?;
+    writeln!(
+        s,
+        "\nfiles with non-ASCII characters:     {}",
+        records.len()
+    )?;
     writeln!(s, "documents with non-ASCII characters: {}", docs.len())?;
-    writeln!(s, "distinct non-ASCII codepoints:       {}", codepoints.len())?;
+    writeln!(
+        s,
+        "distinct non-ASCII codepoints:       {}",
+        codepoints.len()
+    )?;
 
     if !failures.is_empty() {
         writeln!(s, "\nfailures:")?;

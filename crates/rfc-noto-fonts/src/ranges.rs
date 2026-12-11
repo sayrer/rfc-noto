@@ -70,7 +70,10 @@ mod tests {
     fn ranges_file_is_parsed() {
         let ranges = parse_ranges("# comment\nU+0000-00FF\n\nU+0131\n");
         assert!(matches!(ranges.as_deref(), Ok([(0, 0xFF), (0x131, 0x131)])));
-        assert!(matches!(parse_ranges("U+00FF-0000"), Err(Error::BadRange(_))));
+        assert!(matches!(
+            parse_ranges("U+00FF-0000"),
+            Err(Error::BadRange(_))
+        ));
         assert!(matches!(parse_ranges("nonsense"), Err(Error::BadRange(_))));
     }
 }

@@ -11,10 +11,14 @@ fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("covers") if args.len() >= 3 => covers(Path::new(&args[1]), &codepoints(&args[2..])?),
-        Some("subset") if args.len() >= 4 => {
-            subset(Path::new(&args[1]), Path::new(&args[2]), &codepoints(&args[3..])?)
-        }
-        _ => bail!("usage: one_off covers <fonts-dir> <U+XXXX>... | one_off subset <font> <out.woff2> <U+XXXX>..."),
+        Some("subset") if args.len() >= 4 => subset(
+            Path::new(&args[1]),
+            Path::new(&args[2]),
+            &codepoints(&args[3..])?,
+        ),
+        _ => bail!(
+            "usage: one_off covers <fonts-dir> <U+XXXX>... | one_off subset <font> <out.woff2> <U+XXXX>..."
+        ),
     }
 }
 
@@ -45,7 +49,8 @@ fn covers(dir: &Path, wanted: &[u32]) -> Result<()> {
 }
 
 fn subset(font_path: &Path, out: &Path, wanted: &[u32]) -> Result<()> {
-    let data = std::fs::read(font_path).with_context(|| format!("reading {}", font_path.display()))?;
+    let data =
+        std::fs::read(font_path).with_context(|| format!("reading {}", font_path.display()))?;
     let mut want = wanted.to_vec();
     want.sort_unstable();
     want.dedup();
@@ -53,6 +58,10 @@ fn subset(font_path: &Path, out: &Path, wanted: &[u32]) -> Result<()> {
         .map_err(|e| anyhow!("{}: {e}", font_path.display()))?;
     std::fs::write(out, &woff2).with_context(|| format!("writing {}", out.display()))?;
 
-    println!("{}: {} bytes WOFF2, characters {want:X?}", out.display(), woff2.len());
+    println!(
+        "{}: {} bytes WOFF2, characters {want:X?}",
+        out.display(),
+        woff2.len()
+    );
     Ok(())
 }

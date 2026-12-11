@@ -4,7 +4,7 @@
 //! characters, and writes under `--out` (default `data/mini-fonts`):
 //! - `woff2/<Family>/<hash>.woff2`: each distinct font once, named by its character set
 //! - `manifest.jsonl`: one line per document revision, listing its fonts
-//! - `uncovered.tsv`: characters no Noto Sans family has
+//! - `uncovered.tsv`: characters none of the downloaded families has
 //! - `summary.txt`
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -53,7 +53,7 @@ struct ManifestEntry<'a> {
     rev: Option<&'a str>,
     source: Source,
     fonts: Vec<ManifestFont>,
-    /// Characters of this document that no Noto Sans family has, as `U+XXXX`.
+    /// Characters of this document that none of the downloaded families has, as `U+XXXX`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     uncovered: Vec<String>,
 }
@@ -75,13 +75,22 @@ fn main() -> Result<()> {
         .chars
         .clone()
         .unwrap_or_else(|| args.data.join("chars/files.jsonl"));
-    let fonts_dir = args.fonts.clone().unwrap_or_else(|| args.data.join("noto-sans"));
-    let out = args.out.clone().unwrap_or_else(|| args.data.join("mini-fonts"));
+    let fonts_dir = args
+        .fonts
+        .clone()
+        .unwrap_or_else(|| args.data.join("noto-sans"));
+    let out = args
+        .out
+        .clone()
+        .unwrap_or_else(|| args.data.join("mini-fonts"));
 
     eprintln!("loading fonts from {}...", fonts_dir.display());
     let maker = FontMaker::open(&fonts_dir, &args.base_ranges)?;
     let docs = document_characters(&chars)?;
-    eprintln!("{} document revisions have non-ASCII characters", docs.len());
+    eprintln!(
+        "{} document revisions have non-ASCII characters",
+        docs.len()
+    );
 
     let results: Vec<(&DocKey, Result<DocFonts, rfc_noto_fonts::Error>)> = docs
         .par_iter()
@@ -117,7 +126,9 @@ fn main() -> Result<()> {
                     font.family,
                     fnv1a(&font.codepoints)
                 );
-                files.entry(path.clone()).or_insert_with(|| Arc::clone(&font.woff2));
+                files
+                    .entry(path.clone())
+                    .or_insert_with(|| Arc::clone(&font.woff2));
                 ManifestFont {
                     family: font.family.clone(),
                     unicode_range: font.unicode_range(),
@@ -132,7 +143,11 @@ fn main() -> Result<()> {
             rev: rev.as_deref(),
             source: *source,
             fonts,
-            uncovered: doc_fonts.uncovered.iter().map(|&cp| format_codepoint(cp)).collect(),
+            uncovered: doc_fonts
+                .uncovered
+                .iter()
+                .map(|&cp| format_codepoint(cp))
+                .collect(),
         });
     }
 
@@ -180,7 +195,10 @@ fn document_characters(path: &Path) -> Result<BTreeMap<DocKey, BTreeSet<u32>>> {
 /// 64-bit FNV-1a over the codepoints: a stable name for a character set.
 fn fnv1a(codepoints: &[u32]) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
-    for byte in codepoints.iter().flat_map(|codepoint| codepoint.to_le_bytes()) {
+    for byte in codepoints
+        .iter()
+        .flat_map(|codepoint| codepoint.to_le_bytes())
+    {
         hash ^= u64::from(byte);
         hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
     }
@@ -205,7 +223,11 @@ fn write_uncovered(path: &Path, uncovered: &BTreeMap<u32, u64>) -> Result<()> {
     for (codepoint, documents) in sorted {
         let script = char::from_u32(codepoint).map_or("Unknown", |c| c.script().full_name());
         // Writing to a String cannot fail.
-        let _ = writeln!(text, "{}\t{script}\t{documents}", format_codepoint(codepoint));
+        let _ = writeln!(
+            text,
+            "{}\t{script}\t{documents}",
+            format_codepoint(codepoint)
+        );
     }
     fs::write(path, text).with_context(|| format!("writing {}", path.display()))
 }
@@ -237,10 +259,25 @@ fn summarize(
     // Writing to a String cannot fail.
     let _ = (|| -> std::fmt::Result {
         writeln!(s, "document revisions with non-ASCII characters: {scanned}")?;
-        writeln!(s, "document revisions needing mini fonts:        {}", entries.len())?;
-        writeln!(s, "distinct font files written:                  {}", files.len())?;
-        writeln!(s, "total size of font files:                     {total_file_bytes} bytes")?;
-        writeln!(s, "failed:                                       {}", failures.len())?;
+        writeln!(
+            s,
+            "document revisions needing mini fonts:        {}",
+            entries.len()
+        )?;
+        writeln!(
+            s,
+            "distinct font files written:                  {}",
+            files.len()
+        )?;
+        writeln!(
+            s,
+            "total size of font files:                     {total_file_bytes} bytes"
+        )?;
+        writeln!(
+            s,
+            "failed:                                       {}",
+            failures.len()
+        )?;
         if let Some(&median) = sizes.get(sizes.len() / 2) {
             writeln!(s, "\nfont bytes per document revision:")?;
             writeln!(s, "  median:  {median}")?;
@@ -257,7 +294,7 @@ fn summarize(
         }
         writeln!(
             s,
-            "\ncharacters no Noto Sans family has: {} (see uncovered.tsv)",
+            "\ncharacters none of the downloaded families has: {} (see uncovered.tsv)",
             uncovered.len()
         )?;
         if !failures.is_empty() {

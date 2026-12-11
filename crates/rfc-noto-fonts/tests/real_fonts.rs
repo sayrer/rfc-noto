@@ -31,7 +31,11 @@ fn summary(fonts: &DocFonts) -> Vec<(&str, String)> {
         .fonts
         .iter()
         .map(|font| {
-            let characters = font.codepoints.iter().filter_map(|&cp| char::from_u32(cp)).collect();
+            let characters = font
+                .codepoints
+                .iter()
+                .filter_map(|&cp| char::from_u32(cp))
+                .collect();
             (font.family.as_str(), characters)
         })
         .collect()
@@ -41,7 +45,8 @@ fn summary(fonts: &DocFonts) -> Vec<(&str, String)> {
 #[ignore = "needs ./download.sh fonts"]
 fn base_font_characters_and_the_triangle_need_nothing() {
     // ASCII, Latin-1, curly quotes, Greek and Cyrillic are all in the hosted base font.
-    let fonts = fonts_for("plain caf\u{e9} \u{201c}x\u{201d} \u{3b1}\u{3b2} \u{434}\u{430} \u{a0}\u{b6}");
+    let fonts =
+        fonts_for("plain caf\u{e9} \u{201c}x\u{201d} \u{3b1}\u{3b2} \u{434}\u{430} \u{a0}\u{b6}");
     assert!(fonts.fonts.is_empty(), "{:?}", summary(&fonts));
     assert!(fonts.uncovered.is_empty());
 
@@ -57,9 +62,15 @@ fn diagram_characters_come_from_the_mono_family() {
     let fonts = fonts_for("\u{250c}\u{2500}\u{2510} a \u{2192} b");
     assert_eq!(
         summary(&fonts),
-        [("NotoSansMono", "\u{2192}\u{2500}\u{250c}\u{2510}".to_string())]
+        [(
+            "NotoSansMono",
+            "\u{2192}\u{2500}\u{250c}\u{2510}".to_string()
+        )]
     );
-    assert_eq!(fonts.fonts[0].unicode_range(), "U+2192, U+2500, U+250C, U+2510");
+    assert_eq!(
+        fonts.fonts[0].unicode_range(),
+        "U+2192, U+2500, U+250C, U+2510"
+    );
 }
 
 #[test]
@@ -80,28 +91,81 @@ fn scripts_come_from_their_own_family() {
 fn cjk_region_follows_the_document() {
     // Han alone: Simplified Chinese. The fullwidth comma goes with it.
     let fonts = fonts_for("\u{5b57}\u{ff0c}");
-    assert_eq!(summary(&fonts), [("NotoSansCJKsc", "\u{5b57}\u{ff0c}".to_string())]);
+    assert_eq!(
+        summary(&fonts),
+        [("NotoSansCJKsc", "\u{5b57}\u{ff0c}".to_string())]
+    );
     // Kana anywhere in the document: Japanese, for the Han too.
     let fonts = fonts_for("\u{5b57}\u{30ab}");
-    assert_eq!(summary(&fonts), [("NotoSansCJKjp", "\u{30ab}\u{5b57}".to_string())]);
+    assert_eq!(
+        summary(&fonts),
+        [("NotoSansCJKjp", "\u{30ab}\u{5b57}".to_string())]
+    );
     // Hangul: Korean.
     let fonts = fonts_for("\u{5b57}\u{d55c}");
-    assert_eq!(summary(&fonts), [("NotoSansCJKkr", "\u{5b57}\u{d55c}".to_string())]);
+    assert_eq!(
+        summary(&fonts),
+        [("NotoSansCJKkr", "\u{5b57}\u{d55c}".to_string())]
+    );
 }
 
 #[test]
 #[ignore = "needs ./download.sh fonts"]
 fn characters_without_a_family_are_reported() {
-    // Emoji are in Noto Emoji, which is not a Noto Sans family.
-    let fonts = fonts_for("\u{1f600} \u{5b57}");
-    assert_eq!(fonts.uncovered, [0x1F600]);
+    // U+0378 is not an assigned character, so no font has it.
+    let fonts = fonts_for("\u{378} \u{5b57}");
+    assert_eq!(fonts.uncovered, [0x378]);
     assert_eq!(summary(&fonts), [("NotoSansCJKsc", "\u{5b57}".to_string())]);
 }
 
 #[test]
 #[ignore = "needs ./download.sh fonts"]
+fn emoji_come_from_the_emoji_font_and_nothing_else_does() {
+    // The emoji font also has digits and arrows; those still come from their own families.
+    let fonts = fonts_for("\u{2705} \u{274c} \u{1f600} 1 \u{2192}");
+    assert_eq!(
+        summary(&fonts),
+        [
+            ("NotoEmoji", "\u{2705}\u{274c}\u{1f600}".to_string()),
+            ("NotoSansMono", "\u{2192}".to_string()),
+        ]
+    );
+    assert!(fonts.uncovered.is_empty());
+
+    // The source is a variable font; the mini font must be a plain static one.
+    let Some(ttf) = woofwoof::decompress(&fonts.fonts[0].woff2) else {
+        panic!("the emoji WOFF2 could not be decoded");
+    };
+    let parsed = match FontRef::new(&ttf) {
+        Ok(parsed) => parsed,
+        Err(error) => panic!("{error}"),
+    };
+    assert!(
+        parsed.axes().is_empty(),
+        "the emoji subset is still a variable font"
+    );
+    assert!(
+        fonts.fonts[0].woff2.len() < 8_000,
+        "{} bytes",
+        fonts.fonts[0].woff2.len()
+    );
+}
+
+#[test]
+#[ignore = "needs ./download.sh fonts"]
+fn tangut_comes_from_its_serif_family() {
+    let fonts = fonts_for("\u{17000}\u{17001}");
+    assert_eq!(
+        summary(&fonts),
+        [("NotoSerifTangut", "\u{17000}\u{17001}".to_string())]
+    );
+}
+
+#[test]
+#[ignore = "needs ./download.sh fonts"]
 fn each_woff2_holds_exactly_its_characters() {
-    let fonts = fonts_for("\u{2192}\u{2264} \u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{5b57}\u{4e00} \u{915}\u{94d}");
+    let fonts =
+        fonts_for("\u{2192}\u{2264} \u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{5b57}\u{4e00} \u{915}\u{94d}");
     assert!(fonts.fonts.len() >= 3, "{:?}", summary(&fonts));
     for font in &fonts.fonts {
         assert_eq!(&font.woff2[..4], b"wOF2", "{} is not WOFF2", font.family);
@@ -125,5 +189,8 @@ fn the_same_subset_is_built_once() {
     let first = fonts_for("\u{2203}\u{2200}");
     let second = fonts_for("x \u{2200} y \u{2203} caf\u{e9}");
     assert_eq!(summary(&first), summary(&second));
-    assert!(std::sync::Arc::ptr_eq(&first.fonts[0].woff2, &second.fonts[0].woff2));
+    assert!(std::sync::Arc::ptr_eq(
+        &first.fonts[0].woff2,
+        &second.fonts[0].woff2
+    ));
 }

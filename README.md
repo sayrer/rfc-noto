@@ -66,9 +66,16 @@ Fetches every Noto Sans font face, one directory per family:
   for Japanese, Korean, Simplified Chinese, Traditional Chinese, and Hong Kong, 7 weights each.
 - `NotoSansMonoCJK/`: Regular and Bold for the same five regions.
 
+It also fetches two families Noto Sans has no counterpart for:
+
+- `NotoSerifTangut/`: Tangut exists only as a Serif family (6,914 characters).
+- `NotoEmoji/`: the monochrome emoji font from
+  [google/fonts](https://github.com/google/fonts/tree/main/ofl/notoemoji), which ships as
+  one variable-weight file, `NotoEmoji[wght].ttf`.
+
 Only the font files are downloaded, not the repositories' history. `SOURCES.txt` records
-the commit each repository was fetched at; set `NOTO_REF` / `NOTO_CJK_REF` to pin a commit
-or branch (default `main`). The new copy is built beside the old one and swapped in at the
+the commit each repository was fetched at; set `NOTO_REF` / `NOTO_CJK_REF` /
+`GOOGLE_FONTS_REF` to pin a commit or branch (default `main`). The new copy is built beside the old one and swapped in at the
 end, so a failed run leaves the previous fonts intact.
 
 ## Finding the characters: `scan-chars`
@@ -105,16 +112,19 @@ ranges in `base-ranges.txt` (what the IETF-hosted Noto Sans serves; refresh with
 `scripts/fetch-base-ranges.sh`) or Noto Sans has no glyph for it. Control characters are
 ignored. Each character is taken from the Regular face of one family:
 
-- its script's own family (`NotoSansHebrew`, `NotoSansArabic`, ...);
+- its script's own family (`NotoSansHebrew`, `NotoSansArabic`, ..., or `NotoSerifTangut`);
 - Han, Kana, Hangul and CJK punctuation from one Noto Sans CJK region per document:
   Japanese if the document has Kana, Korean if Hangul, Traditional Chinese if Bopomofo,
   otherwise Simplified Chinese;
 - arrows, box drawing, operators and other symbols from `NotoSansMono`, then
   `NotoSansMath`, `NotoSansSymbols`, `NotoSansSymbols2`. Mono is first because these
-  mostly appear in fixed-width diagrams, where a proportional glyph breaks the alignment.
+  mostly appear in fixed-width diagrams, where a proportional glyph breaks the alignment;
+- emoji from `NotoEmoji`, used only for characters no other family has, since it also
+  contains digits and arrows. It is a variable font and is cut at its default weight, so
+  the mini font is a plain static one.
 
-Characters no Noto Sans family has (emoji, some historic scripts) are reported, not
-dropped silently.
+Characters none of the downloaded families has (some historic scripts, musical notation,
+unassigned code points) are reported, not dropped silently.
 
 ### The triangle
 
@@ -156,7 +166,7 @@ its fonts. Output, in `data/mini-fonts/`:
 |---|---|
 | `manifest.jsonl` | One line per document revision that needs fonts |
 | `woff2/<Family>/<hash>.woff2` | Each distinct font once; revisions with the same characters share a file |
-| `uncovered.tsv` | Characters no Noto Sans family has, with script and document count |
+| `uncovered.tsv` | Characters none of the downloaded families has, with script and document count |
 | `summary.txt` | Counts, sizes, and families used |
 
 A manifest line:
