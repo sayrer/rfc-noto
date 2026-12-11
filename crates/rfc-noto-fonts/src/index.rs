@@ -42,8 +42,29 @@ impl Family {
 /// The CJK faces, which share one directory and differ by region.
 const CJK_DIR: &str = "NotoSansCJK";
 const CJK_REGIONS: [&str; 5] = ["jp", "kr", "sc", "tc", "hk"];
-/// Region used for Han with no other CJK script to go by.
+/// Region used for Han with nothing else to go by.
 const DEFAULT_CJK_REGION: &str = "sc";
+
+/// Whose Han characters a document's are, when something other than its characters says
+/// so (see [`crate::names`]). Han is drawn differently for each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum HanRegion {
+    Japanese,
+    Korean,
+    Chinese,
+}
+
+impl HanRegion {
+    /// The suffix of the Noto Sans CJK face. Chinese is Simplified: nothing here tells the
+    /// Chinese-speaking regions apart.
+    fn face(self) -> &'static str {
+        match self {
+            HanRegion::Japanese => "jp",
+            HanRegion::Korean => "kr",
+            HanRegion::Chinese => DEFAULT_CJK_REGION,
+        }
+    }
+}
 /// The monospaced CJK variant is never chosen.
 const SKIPPED_DIRS: [&str; 1] = ["NotoSansMonoCJK"];
 /// Emoji also contain digits and arrows other families cover properly, so the emoji font
@@ -155,8 +176,12 @@ impl FontIndex {
     /// Assign each character to the family that should supply it. Returns the characters
     /// grouped by family index (each list sorted and distinct), and the sorted characters
     /// no family covers.
-    pub(crate) fn assign(&self, codepoints: &[u32]) -> (BTreeMap<usize, Vec<u32>>, Vec<u32>) {
-        let cjk = self.cjk_family(codepoints);
+    pub(crate) fn assign(
+        &self,
+        codepoints: &[u32],
+        han: Option<HanRegion>,
+    ) -> (BTreeMap<usize, Vec<u32>>, Vec<u32>) {
+        let cjk = self.cjk_family(codepoints, han);
         let mut assigned: BTreeMap<usize, Vec<u32>> = BTreeMap::new();
         let mut uncovered = Vec::new();
         let mut shared = Vec::new();
@@ -207,9 +232,9 @@ impl FontIndex {
     }
 
     /// The CJK face for a document: Kana means Japanese, Hangul Korean, Bopomofo
-    /// Traditional Chinese; Han alone defaults to Simplified Chinese. `None` when the
-    /// document has no CJK script at all.
-    fn cjk_family(&self, codepoints: &[u32]) -> Option<usize> {
+    /// Traditional Chinese. Han alone is `han`'s region if one is given, and Simplified
+    /// Chinese otherwise. `None` when the document has no CJK script at all.
+    fn cjk_family(&self, codepoints: &[u32], han: Option<HanRegion>) -> Option<usize> {
         let mut best: Option<(&str, u8)> = None;
         for script in codepoints
             .iter()
@@ -220,7 +245,7 @@ impl FontIndex {
                 Script::Hiragana | Script::Katakana => ("jp", 3),
                 Script::Hangul => ("kr", 2),
                 Script::Bopomofo => ("tc", 1),
-                Script::Han => (DEFAULT_CJK_REGION, 0),
+                Script::Han => (han.map_or(DEFAULT_CJK_REGION, HanRegion::face), 0),
                 _ => continue,
             };
             if best.is_none_or(|(_, rank)| candidate.1 > rank) {

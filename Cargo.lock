@@ -178,6 +178,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "cjk-name-origin"
+version = "0.1.0"
+source = "git+https://github.com/sayrer/cjk-name-origin#1ae0972c3e41904569d06d45f4a3ea9174e29fd7"
+
+[[package]]
 name = "clang-sys"
 version = "1.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -482,6 +487,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "quick-xml"
+version = "0.42.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -559,7 +573,9 @@ version = "0.1.0"
 dependencies = [
  "encoding_rs",
  "html-escape",
+ "quick-xml",
  "serde",
+ "unicode-script",
 ]
 
 [[package]]
@@ -567,6 +583,7 @@ name = "rfc-noto-fonts"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "cjk-name-origin",
  "clap",
  "hb-subset",
  "rayon",

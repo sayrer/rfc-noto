@@ -100,7 +100,7 @@ Output, in `data/chars/`:
 
 | File | Contents |
 |---|---|
-| `files.jsonl` | One line per file with any non-ASCII: `doc`, `rev`, `source` (`rfc` or `id`), `file`, `format`, `encoding`, and `chars` as `[["U+00E9", 12], ...]` |
+| `files.jsonl` | One line per file with any non-ASCII: `doc`, `rev`, `source` (`rfc` or `id`), `file`, `format`, `encoding`, and `chars` as `[["U+00E9", 12], ...]`. XML files also list `han_people` (below) |
 | `docs.jsonl` | The same, merged per document over all revisions and formats |
 | `codepoints.tsv` | Every codepoint seen: script, occurrences, documents, files |
 | `summary.txt` | Files read and skipped, and how they were decoded |
@@ -122,6 +122,22 @@ scripts/needs-fonts.py   [--latest] [--source rfc|id] [--limit N] [--tsv]
 
 `--latest` keeps only the newest listed revision of each draft.
 
+### People with Han names
+
+Han characters are shared by Chinese, Japanese and Korean, and each draws them
+differently, so the font builder needs to know whose they are. For XML files that contain
+Han, the scanner parses the document (with `quick-xml`) and records every `<author>` and
+`<contact>` whose element contains Han characters, with the person's name in Latin letters
+and the number of Han characters in the element, organization and address included:
+
+```json
+"han_people":[{"name":"Kazuho Oku","han":3}]
+```
+
+The name is `asciiFullname` if the element has one, else `fullname` or the initials and
+surname, whichever is written in Latin letters. A file that is not well-formed XML gives
+the people found before the first error.
+
 ## Building the fonts: `rfc-noto-fonts`
 
 A library, plus a `make-fonts` command that runs it over the scan.
@@ -133,8 +149,9 @@ ignored. Each character is taken from the Regular face of one family:
 
 - its script's own family (`NotoSansHebrew`, `NotoSansArabic`, ..., or `NotoSerifTangut`);
 - Han, Kana, Hangul and CJK punctuation from one Noto Sans CJK region per document:
-  Japanese if the document has Kana, Korean if Hangul, Traditional Chinese if Bopomofo,
-  otherwise Simplified Chinese;
+  Japanese if the document has Kana, Korean if Hangul, Traditional Chinese if Bopomofo.
+  Han alone goes by the people it belongs to (below), and is Simplified Chinese when they
+  do not say;
 - arrows, box drawing, operators and other symbols from `NotoSansMono`, then
   `NotoSansMath`, `NotoSansSymbols`, `NotoSansSymbols2`. Mono is first because these
   mostly appear in fixed-width diagrams, where a proportional glyph breaks the alignment;
@@ -144,6 +161,21 @@ ignored. Each character is taken from the Regular face of one family:
 
 Characters none of the downloaded families has (some historic scripts, musical notation,
 unassigned code points) are reported, not dropped silently.
+
+### Whose Han it is
+
+A document with Han and no Kana or Hangul gives no sign of its language: 奥 一穂 is a
+Japanese name. The names of the people the Han belongs to do. Each of the scan's
+`han_people` is classified by their Latin name as Japanese, Chinese, Korean or none of
+them ("Kazuho Oku" is Japanese), using the
+[cjk-name-origin](https://github.com/sayrer/cjk-name-origin) crate; each recognised person
+votes with their Han characters, and the region with the most gets the document. Chinese
+means the Simplified Chinese face: a name does not tell the Chinese-speaking regions apart.
+
+This moved 155 document revisions from the Simplified Chinese face to the Japanese one,
+among them RFC 9000. It decides nothing for Han that belongs to no person, such as sample
+text in a protocol example, which is most documents with Han: of 511 revisions with Han
+fonts, 201 have such people.
 
 ### The triangle
 
@@ -166,6 +198,10 @@ for font in &fonts.fonts {
     font.woff2;             // the font file's bytes
 }
 fonts.uncovered;            // characters no family has
+
+// When the Han characters are known to be someone's:
+use rfc_noto_fonts::names::name_region;
+let fonts = maker.fonts_for_region(text.chars().map(u32::from), name_region("Kazuho Oku"))?;
 ```
 
 Each font's character map holds exactly the characters listed, which the library checks

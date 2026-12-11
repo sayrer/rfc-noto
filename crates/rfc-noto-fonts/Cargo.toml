@@ -11,6 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+cjk-name-origin.workspace = true
 clap.workspace = true
 hb-subset.workspace = true
 rayon.workspace = true

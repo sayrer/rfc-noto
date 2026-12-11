@@ -4,7 +4,9 @@
 mod common;
 
 use common::{fonts_for, maker, mapped, parse, summary, unwoff2};
-use rfc_noto_fonts::TRIANGLE;
+use rfc_noto_core::HanPerson;
+use rfc_noto_fonts::names::han_region;
+use rfc_noto_fonts::{HanRegion, TRIANGLE};
 use skrifa::MetadataProvider;
 
 #[test]
@@ -68,6 +70,45 @@ fn cjk_region_follows_the_document() {
     assert_eq!(
         summary(&fonts),
         [("NotoSansCJKkr", "\u{5b57}\u{d55c}".to_string())]
+    );
+}
+
+#[test]
+fn han_alone_follows_the_people_it_belongs_to() {
+    let region = |text: &str, han| {
+        let fonts = match maker().fonts_for_region(text.chars().map(u32::from), han) {
+            Ok(fonts) => fonts,
+            Err(error) => panic!("fonts for {text:?}: {error}"),
+        };
+        summary(&fonts)
+            .into_iter()
+            .map(|(family, _)| family.to_string())
+            .collect::<Vec<_>>()
+    };
+    // The names of the people the Han belongs to decide its face.
+    let japanese = han_region(&[HanPerson {
+        name: "Kazuho Oku".to_string(),
+        han: 3,
+    }]);
+    assert_eq!(japanese, Some(HanRegion::Japanese));
+    assert_eq!(region("\u{5b57}", japanese), ["NotoSansCJKjp"]);
+    assert_eq!(
+        region("\u{5b57}", Some(HanRegion::Korean)),
+        ["NotoSansCJKkr"]
+    );
+    assert_eq!(
+        region("\u{5b57}", Some(HanRegion::Chinese)),
+        ["NotoSansCJKsc"]
+    );
+    assert_eq!(region("\u{5b57}", None), ["NotoSansCJKsc"]);
+    // What the characters themselves say still comes first.
+    assert_eq!(
+        region("\u{5b57}\u{30ab}", Some(HanRegion::Chinese)),
+        ["NotoSansCJKjp"]
+    );
+    assert_eq!(
+        region("\u{5b57}\u{d55c}", Some(HanRegion::Japanese)),
+        ["NotoSansCJKkr"]
     );
 }
 

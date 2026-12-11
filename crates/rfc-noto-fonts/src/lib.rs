@@ -25,13 +25,14 @@
 //! font (`fonts/noto-sans-triangle.woff2`) instead.
 
 mod index;
+pub mod names;
 pub mod ranges;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
-pub use index::{Family, FontIndex};
+pub use index::{Family, FontIndex, HanRegion};
 pub use ranges::unicode_range;
 
 /// U+25B2 BLACK UP-POINTING TRIANGLE: the page template's "back to top" link, served by a
@@ -153,8 +154,19 @@ impl FontMaker {
     /// The mini fonts for a document with these characters. Characters the base font
     /// covers are ignored, so the document's whole character set can be passed in.
     pub fn fonts_for(&self, codepoints: impl IntoIterator<Item = u32>) -> Result<DocFonts, Error> {
+        self.fonts_for_region(codepoints, None)
+    }
+
+    /// As [`FontMaker::fonts_for`], for a document whose Han characters are known to be
+    /// `han`'s (see [`names::han_region`]). That decides the face they are cut from when
+    /// the characters do not: Kana still means Japanese, and Hangul Korean.
+    pub fn fonts_for_region(
+        &self,
+        codepoints: impl IntoIterator<Item = u32>,
+        han: Option<HanRegion>,
+    ) -> Result<DocFonts, Error> {
         let unusual = self.unusual(codepoints);
-        let (assigned, uncovered) = self.index.assign(&unusual);
+        let (assigned, uncovered) = self.index.assign(&unusual, han);
         let mut fonts = Vec::with_capacity(assigned.len());
         for (family, codepoints) in assigned {
             let woff2 = self.subset(family, &codepoints)?;

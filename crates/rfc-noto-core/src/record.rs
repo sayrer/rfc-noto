@@ -7,6 +7,7 @@ use serde::ser::SerializeSeq;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::doc::{Format, Source};
+use crate::people::HanPerson;
 
 /// Codepoint to number of occurrences, ordered by codepoint.
 pub type CharCounts = BTreeMap<u32, u64>;
@@ -28,6 +29,10 @@ pub struct FileRecord {
         deserialize_with = "deserialize_counts"
     )]
     pub chars: CharCounts,
+    /// XML only: the authors and contacts whose entries contain Han characters, which
+    /// tell the font builder whose language the Han is. Left out when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub han_people: Vec<HanPerson>,
 }
 
 /// Every non-ASCII character of a document, over all its revisions and formats.

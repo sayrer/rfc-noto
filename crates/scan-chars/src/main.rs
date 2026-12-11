@@ -18,10 +18,10 @@ use clap::Parser;
 use rayon::prelude::*;
 use rfc_noto_core::decode::FALLBACK_LABEL;
 use rfc_noto_core::{
-    CharCounts, DocId, DocRecord, FileRecord, Format, Source, count_non_ascii, decode,
-    format_codepoint,
+    CharCounts, DocId, DocRecord, FileRecord, Format, HanPerson, Source, count_non_ascii, decode,
+    format_codepoint, han_people,
 };
-use unicode_script::UnicodeScript;
+use unicode_script::{Script, UnicodeScript};
 
 #[derive(Parser)]
 #[command(about = "Record the non-ASCII characters of every downloaded RFC and Internet-Draft")]
@@ -176,10 +176,27 @@ fn scan_file(data: &Path, input: &Input) -> Result<Scanned> {
             file: input.name.clone(),
             format: input.format,
             encoding: decoded.encoding.to_string(),
+            han_people: han_people_of(input.format, &decoded.text, &chars),
             chars,
         });
     }
     Ok(scanned)
+}
+
+/// The people of an XML file whose entries contain Han characters. The file is only
+/// parsed when it has Han at all, which few do.
+fn han_people_of(format: Format, text: &str, chars: &CharCounts) -> Vec<HanPerson> {
+    let has_han = || {
+        chars
+            .keys()
+            .filter_map(|&codepoint| char::from_u32(codepoint))
+            .any(|c| c.script() == Script::Han)
+    };
+    if format == Format::Xml && has_han() {
+        han_people(text)
+    } else {
+        Vec::new()
+    }
 }
 
 /// Per source and format: files read, files with non-ASCII bytes by decoding used.

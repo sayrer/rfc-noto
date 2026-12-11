@@ -18,7 +18,8 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use rayon::prelude::*;
-use rfc_noto_core::{FileRecord, Format, Source, format_codepoint};
+use rfc_noto_core::{FileRecord, Format, HanPerson, Source, format_codepoint};
+use rfc_noto_fonts::names::han_region;
 use rfc_noto_fonts::{DocFonts, FontMaker};
 use serde::Serialize;
 use unicode_script::UnicodeScript;
@@ -95,7 +96,11 @@ fn main() -> Result<()> {
 
     let results: Vec<(&DocKey, Result<DocFonts, rfc_noto_fonts::Error>)> = docs
         .par_iter()
-        .map(|(key, codepoints)| (key, maker.fonts_for(codepoints.iter().copied())))
+        .map(|(key, document)| {
+            let han = han_region(&document.han_people);
+            let fonts = maker.fonts_for_region(document.codepoints.iter().copied(), han);
+            (key, fonts)
+        })
         .collect();
 
     let mut entries = Vec::new();
@@ -177,13 +182,21 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+/// What the scan says about one document revision.
+#[derive(Default)]
+struct Document {
+    codepoints: BTreeSet<u32>,
+    /// The people of its XML whose entries contain Han characters.
+    han_people: Vec<HanPerson>,
+}
+
 /// Every document revision's characters, merged over its XML and HTML files. Plain-text
 /// files are left out: they are not what the HTML is rendered from, and the legacy ones
 /// are decoded on a guess.
-fn document_characters(path: &Path) -> Result<BTreeMap<DocKey, BTreeSet<u32>>> {
+fn document_characters(path: &Path) -> Result<BTreeMap<DocKey, Document>> {
     let file = File::open(path)
         .with_context(|| format!("opening {} (run scan-chars first)", path.display()))?;
-    let mut docs: BTreeMap<DocKey, BTreeSet<u32>> = BTreeMap::new();
+    let mut docs: BTreeMap<DocKey, Document> = BTreeMap::new();
     for (number, line) in BufReader::new(file).lines().enumerate() {
         let line = line.with_context(|| format!("reading {}", path.display()))?;
         let record: FileRecord = serde_json::from_str(&line)
@@ -191,14 +204,15 @@ fn document_characters(path: &Path) -> Result<BTreeMap<DocKey, BTreeSet<u32>>> {
         if record.format == Format::Txt {
             continue;
         }
-        docs.entry((record.source, record.doc, record.rev))
-            .or_default()
-            .extend(record.chars.keys().copied());
+        let document = docs
+            .entry((record.source, record.doc, record.rev))
+            .or_default();
+        document.codepoints.extend(record.chars.keys().copied());
+        document.han_people.extend(record.han_people);
     }
     Ok(docs)
 }
 
-/// 64-bit FNV-1a over the codepoints: a stable name for a character set.
 fn fnv1a(codepoints: &[u32]) -> u64 {
     let mut hash = 0xcbf2_9ce4_8422_2325u64;
     for byte in codepoints
