@@ -9,6 +9,7 @@ use skrifa::{FontRef, MetadataProvider};
 use unicode_script::{Script, UnicodeScript};
 
 use crate::Error;
+use crate::hanset::han_face;
 
 /// One family's Regular face.
 pub struct Family {
@@ -46,7 +47,8 @@ const CJK_REGIONS: [&str; 5] = ["jp", "kr", "sc", "tc", "hk"];
 const DEFAULT_CJK_REGION: &str = "sc";
 
 /// Whose Han characters a document's are, when something other than its characters says
-/// so (see [`crate::names`]). Han is drawn differently for each.
+/// so (see [`crate::names`]). Han is drawn differently for each. Chinese covers both
+/// Simplified and Traditional; the characters decide between those.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum HanRegion {
     Japanese,
@@ -54,17 +56,6 @@ pub enum HanRegion {
     Chinese,
 }
 
-impl HanRegion {
-    /// The suffix of the Noto Sans CJK face. Chinese is Simplified: nothing here tells the
-    /// Chinese-speaking regions apart.
-    fn face(self) -> &'static str {
-        match self {
-            HanRegion::Japanese => "jp",
-            HanRegion::Korean => "kr",
-            HanRegion::Chinese => DEFAULT_CJK_REGION,
-        }
-    }
-}
 /// The monospaced CJK variant is never chosen.
 const SKIPPED_DIRS: [&str; 1] = ["NotoSansMonoCJK"];
 /// Emoji also contain digits and arrows other families cover properly, so the emoji font
@@ -232,9 +223,12 @@ impl FontIndex {
     }
 
     /// The CJK face for a document: Kana means Japanese, Hangul Korean, Bopomofo
-    /// Traditional Chinese. Han alone is `han`'s region if one is given, and Simplified
-    /// Chinese otherwise. `None` when the document has no CJK script at all.
+    /// Traditional Chinese. Han alone goes by `han`, what the people it belongs to say,
+    /// and by which national character set the characters fit (see [`han_face`]). `None`
+    /// when the document has no CJK script at all.
     fn cjk_family(&self, codepoints: &[u32], han: Option<HanRegion>) -> Option<usize> {
+        let characters = || codepoints.iter().filter_map(|&c| char::from_u32(c));
+        let han_only = han_face(characters().filter(|c| c.script() == Script::Han), han);
         let mut best: Option<(&str, u8)> = None;
         for script in codepoints
             .iter()
@@ -245,7 +239,7 @@ impl FontIndex {
                 Script::Hiragana | Script::Katakana => ("jp", 3),
                 Script::Hangul => ("kr", 2),
                 Script::Bopomofo => ("tc", 1),
-                Script::Han => (han.map_or(DEFAULT_CJK_REGION, HanRegion::face), 0),
+                Script::Han => (han_only, 0),
                 _ => continue,
             };
             if best.is_none_or(|(_, rank)| candidate.1 > rank) {

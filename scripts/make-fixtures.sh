@@ -23,6 +23,7 @@ id_files=(
     draft-dachille-diverse-inter-region-path-setup-02.txt
     draft-stroeder-mailboxrelatedobject-00.xml
     draft-reschke-http-jfv-17.xml
+    draft-momoka-httpbis-settings-enable-websockets-00.xml
     draft-3gpp-collaboration-01.txt
     draft-zzhang-rift-sr-03.txt.p7s
 )

@@ -150,8 +150,7 @@ ignored. Each character is taken from the Regular face of one family:
 - its script's own family (`NotoSansHebrew`, `NotoSansArabic`, ..., or `NotoSerifTangut`);
 - Han, Kana, Hangul and CJK punctuation from one Noto Sans CJK region per document:
   Japanese if the document has Kana, Korean if Hangul, Traditional Chinese if Bopomofo.
-  Han alone goes by the people it belongs to (below), and is Simplified Chinese when they
-  do not say;
+  Han alone goes by the people it belongs to and by the character set it fits (below);
 - arrows, box drawing, operators and other symbols from `NotoSansMono`, then
   `NotoSansMath`, `NotoSansSymbols`, `NotoSansSymbols2`. Mono is first because these
   mostly appear in fixed-width diagrams, where a proportional glyph breaks the alignment;
@@ -165,17 +164,39 @@ unassigned code points) are reported, not dropped silently.
 ### Whose Han it is
 
 A document with Han and no Kana or Hangul gives no sign of its language: 奥 一穂 is a
-Japanese name. The names of the people the Han belongs to do. Each of the scan's
-`han_people` is classified by their Latin name as Japanese, Chinese, Korean or none of
-them ("Kazuho Oku" is Japanese), using the
-[cjk-name-origin](https://github.com/sayrer/cjk-name-origin) crate; each recognised person
-votes with their Han characters, and the region with the most gets the document. Chinese
-means the Simplified Chinese face: a name does not tell the Chinese-speaking regions apart.
+Japanese name. Two things are used to tell, in this order.
 
-This moved 155 document revisions from the Simplified Chinese face to the Japanese one,
-among them RFC 9000. It decides nothing for Han that belongs to no person, such as sample
-text in a protocol example, which is most documents with Han: of 511 revisions with Han
-fonts, 201 have such people.
+**The people it belongs to.** Each of the scan's `han_people` is classified by their Latin
+name as Japanese, Chinese, Korean or none of them ("Kazuho Oku" is Japanese), using the
+[cjk-name-origin](https://github.com/sayrer/cjk-name-origin) crate. Each recognised person
+votes with their Han characters, and the region with the most gets the document. A
+Japanese or Korean result settles the face. A Chinese one leaves Simplified or Traditional
+to the characters.
+
+**The character set it fits.** Each language uses its own selection of Han, and had a
+national character set holding it: GB 2312 for Simplified Chinese, Big5 for Traditional
+Chinese, JIS X 0208 for Japanese. The face is the one whose set holds the most of the
+document's Han. A character in only one set decides alone (穂 is Japanese, 刘 Simplified
+Chinese), and so can two together: 学 is not Traditional and 嶋 is not Simplified, so
+青山学院大学 beside 大嶋 is Japanese. When sets tie, Simplified Chinese is preferred, then
+Traditional Chinese, then Japanese.
+
+Over the full download, of the document revisions that used to get the Simplified Chinese
+face for their Han:
+
+| Now | Revisions | Decided by | Example |
+|---|---|---|---|
+| Japanese | 155 | a person's name | RFC 9000: 奥 一穂, Kazuho Oku |
+| Japanese | 42 | the characters | RFC 9345; `draft-ietf-iri-bidi-guidelines` |
+| Traditional Chinese | 94 | the characters | RFC 10073: 陳志華 |
+
+What this still gets wrong:
+
+- Han in all three sets with no person to go by stays Simplified Chinese, whatever it is.
+- Han in the Traditional Chinese and Japanese sets but not the Simplified one goes to
+  Traditional Chinese. Most such documents are Chinese, but 宮崎駿 in RFC 10050 is not.
+- One face serves a whole document, so a document naming both a Japanese and a Chinese
+  person draws one of them in the other's face.
 
 ### The triangle
 

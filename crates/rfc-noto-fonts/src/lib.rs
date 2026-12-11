@@ -24,6 +24,7 @@
 //! of the page template, present in nearly every document, and is served by one shared
 //! font (`fonts/noto-sans-triangle.woff2`) instead.
 
+mod hanset;
 mod index;
 pub mod names;
 pub mod ranges;

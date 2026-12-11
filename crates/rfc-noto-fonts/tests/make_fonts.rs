@@ -80,6 +80,13 @@ fn only_documents_with_unusual_characters_get_fonts() {
             "NotoSansMono",
             "U+2500, U+2514, U+251C, U+252C, U+2574",
         ),
+        // Han alone, in the name of an author whose ASCII name is Japanese: the Japanese
+        // face, where the characters by themselves would get the Simplified Chinese one.
+        (
+            "draft-momoka-httpbis-settings-enable-websockets",
+            "NotoSansCJKjp",
+            "U+5C71, U+672C, U+6843, U+6B4C",
+        ),
         // Han with Kana: the Japanese face supplies both.
         (
             "draft-richards-fake-draft",
@@ -94,7 +101,7 @@ fn only_documents_with_unusual_characters_get_fonts() {
     assert_eq!(got, expected);
     // The documents whose characters the base font covers, and the triangle of the page
     // template, need nothing: they are not in the manifest.
-    assert_eq!(entries.len(), 2);
+    assert_eq!(entries.len(), 3);
     assert_eq!(entries[1]["rev"], "00");
 }
 

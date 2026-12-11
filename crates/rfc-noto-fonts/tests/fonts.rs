@@ -53,7 +53,8 @@ fn scripts_come_from_their_own_family() {
 
 #[test]
 fn cjk_region_follows_the_document() {
-    // Han alone: Simplified Chinese. The fullwidth comma goes with it.
+    // Han alone, in characters every region uses: Simplified Chinese. The fullwidth comma
+    // goes with it.
     let fonts = fonts_for("\u{5b57}\u{ff0c}");
     assert_eq!(
         summary(&fonts),
@@ -71,6 +72,25 @@ fn cjk_region_follows_the_document() {
         summary(&fonts),
         [("NotoSansCJKkr", "\u{5b57}\u{d55c}".to_string())]
     );
+}
+
+#[test]
+fn han_alone_follows_the_character_set_it_fits() {
+    let family = |text: &str| {
+        let fonts = fonts_for(text);
+        summary(&fonts)
+            .into_iter()
+            .map(|(family, _)| family.to_string())
+            .collect::<Vec<_>>()
+    };
+    // In the Japanese national set only.
+    assert_eq!(family("\u{7a42}\u{4e00}"), ["NotoSansCJKjp"]);
+    // In the Simplified Chinese set only.
+    assert_eq!(family("\u{5218}\u{4e00}"), ["NotoSansCJKsc"]);
+    // Traditional Chinese or Japanese, not Simplified: Traditional Chinese.
+    assert_eq!(family("\u{9673}\u{4e00}"), ["NotoSansCJKtc"]);
+    // Kana still decides before any of that.
+    assert_eq!(family("\u{9673}\u{30ab}"), ["NotoSansCJKjp"]);
 }
 
 #[test]
@@ -101,6 +121,14 @@ fn han_alone_follows_the_people_it_belongs_to() {
         ["NotoSansCJKsc"]
     );
     assert_eq!(region("\u{5b57}", None), ["NotoSansCJKsc"]);
+    // A Chinese name leaves Simplified or Traditional to the characters, and a Japanese
+    // one overrides them.
+    assert_eq!(
+        region("\u{9673}", Some(HanRegion::Chinese)),
+        ["NotoSansCJKtc"]
+    );
+    assert_eq!(region("\u{9673}", japanese), ["NotoSansCJKjp"]);
+    assert_eq!(region("\u{5218}", japanese), ["NotoSansCJKjp"]);
     // What the characters themselves say still comes first.
     assert_eq!(
         region("\u{5b57}\u{30ab}", Some(HanRegion::Chinese)),

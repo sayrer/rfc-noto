@@ -13,6 +13,7 @@ path = "src/main.rs"
 anyhow.workspace = true
 cjk-name-origin.workspace = true
 clap.workspace = true
+encoding_rs.workspace = true
 hb-subset.workspace = true
 rayon.workspace = true
 rfc-noto-core = { path = "../rfc-noto-core" }

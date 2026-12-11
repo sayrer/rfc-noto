@@ -14,6 +14,7 @@ Real RFC and Internet-Draft files, copied unchanged. Each covers one case:
 | `draft-dachille-diverse-inter-region-path-setup-02.txt` | plain text that is not UTF-8 |
 | `draft-stroeder-mailboxrelatedobject-00.xml` | not UTF-8, declares `windows-1252` in its XML declaration |
 | `draft-reschke-http-jfv-17.xml` | pure ASCII; one numeric character reference |
+| `draft-momoka-httpbis-settings-enable-websockets-00.xml` | an author named in Han with a Japanese ASCII name and no Kana: the Japanese CJK font |
 | `draft-richards-fake-draft-00.{txt,xml,html}` | Han and Kana, so the Japanese CJK font; the HTML has the template's ▲ |
 | `draft-dkg-xml2rfc-test-leading-whitespace-00.{txt,xml,html}` | box-drawing characters in a diagram |
 | `draft-3gpp-collaboration-01.txt` | pure ASCII: produces no record |

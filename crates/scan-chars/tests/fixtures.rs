@@ -72,6 +72,13 @@ fn every_decoding_case_is_in_the_fixtures() {
         line("draft-richards-fake-draft-00.html")
             .contains("\"doc\":\"draft-richards-fake-draft\",\"rev\":\"00\"")
     );
+    // An author named in Han: recorded with their ASCII name and Han count.
+    assert!(
+        line("draft-momoka-httpbis-settings-enable-websockets-00.xml")
+            .contains("\"han_people\":[{\"name\":\"Momoka Yamamoto\",\"han\":4}]")
+    );
+    // Han that belongs to no person is not: the fake draft has none listed.
+    assert!(!line("draft-richards-fake-draft-00.xml").contains("han_people"));
     // A pure-ASCII file has no record at all.
     assert!(!files.contains("draft-3gpp-collaboration-01.txt"));
 }
@@ -80,9 +87,9 @@ fn every_decoding_case_is_in_the_fixtures() {
 fn summary_accounts_for_every_directory_entry() {
     let out = scan("scan-summary");
     let summary = read(&out.join("summary.txt"));
-    // 13 entries: 12 documents read, and one signature file skipped by extension.
-    assert!(summary.contains("directory entries: 13\n"), "{summary}");
-    assert!(summary.contains("files read:        12\n"), "{summary}");
+    // 14 entries: 13 documents read, and one signature file skipped by extension.
+    assert!(summary.contains("directory entries: 14\n"), "{summary}");
+    assert!(summary.contains("files read:        13\n"), "{summary}");
     assert!(summary.contains("entries skipped:   1\n"), "{summary}");
     assert!(summary.contains(".p7s"), "{summary}");
     assert!(

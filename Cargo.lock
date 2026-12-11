@@ -585,6 +585,7 @@ dependencies = [
  "anyhow",
  "cjk-name-origin",
  "clap",
+ "encoding_rs",
  "hb-subset",
  "rayon",
  "rfc-noto-core",
