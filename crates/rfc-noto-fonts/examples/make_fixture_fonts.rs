@@ -17,8 +17,9 @@ use rfc_noto_fonts::{FontMaker, subset_sfnt};
 
 /// Families kept even if no test document draws on them, so the tests can show they are
 /// *not* chosen: every CJK region, the emoji font (which also has digits and arrows), and
-/// Mongolian (which has the fullwidth comma and sorts before the CJK families).
-const ALWAYS: [&str; 8] = [
+/// Mongolian (which has the fullwidth comma and sorts before the CJK families). Symbols 2
+/// is kept because the shared triangle font is cut from it.
+const ALWAYS: [&str; 9] = [
     "NotoSans",
     "NotoSansCJKjp",
     "NotoSansCJKkr",
@@ -27,6 +28,7 @@ const ALWAYS: [&str; 8] = [
     "NotoSansCJKhk",
     "NotoEmoji",
     "NotoSansMongolian",
+    "NotoSansSymbols2",
 ];
 
 fn main() -> Result<()> {

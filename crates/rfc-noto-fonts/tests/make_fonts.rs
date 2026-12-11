@@ -113,3 +113,22 @@ fn every_manifest_font_is_written_as_woff2() {
         }
     }
 }
+
+#[test]
+fn the_template_triangle_is_left_out_of_the_manifest() {
+    // The fixture HTML has the template's "back to top" triangle...
+    let scan = root().join("fixtures/expected/chars/files.jsonl");
+    let scanned = match std::fs::read_to_string(&scan) {
+        Ok(text) => text,
+        Err(error) => panic!("reading {}: {error}", scan.display()),
+    };
+    assert!(scanned.contains("[\"U+25B2\",1]"));
+    // ...and no font in the manifest carries it.
+    let out = make_fonts("make-fonts-triangle");
+    for entry in manifest(&out) {
+        for font in entry["fonts"].as_array().into_iter().flatten() {
+            let range = font["unicode_range"].as_str().unwrap_or_default();
+            assert!(!range.contains("25B2"), "{range}");
+        }
+    }
+}
