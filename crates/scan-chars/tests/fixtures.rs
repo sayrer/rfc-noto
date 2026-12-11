@@ -72,13 +72,17 @@ fn every_decoding_case_is_in_the_fixtures() {
         line("draft-richards-fake-draft-00.html")
             .contains("\"doc\":\"draft-richards-fake-draft\",\"rev\":\"00\"")
     );
-    // An author named in Han: recorded with their ASCII name and Han count.
-    assert!(
-        line("draft-momoka-httpbis-settings-enable-websockets-00.xml")
-            .contains("\"han_people\":[{\"name\":\"Momoka Yamamoto\",\"han\":4}]")
-    );
+    // An author named in Han: recorded with their ASCII name, Han count and text, and the
+    // name is one of the file's runs of CJK text.
+    let named = line("draft-momoka-httpbis-settings-enable-websockets-00.xml");
+    assert!(named.contains(
+        "\"han_people\":[{\"name\":\"Momoka Yamamoto\",\"han\":4,\"runs\":[\"\u{5c71}\u{672c} \u{6843}\u{6b4c}\"]}]"
+    ));
+    assert!(named.contains("\"cjk_runs\":{\"\u{5c71}\u{672c} \u{6843}\u{6b4c}\":1}"));
     // Han that belongs to no person is not: the fake draft has none listed.
-    assert!(!line("draft-richards-fake-draft-00.xml").contains("han_people"));
+    let unnamed = line("draft-richards-fake-draft-00.xml");
+    assert!(!unnamed.contains("han_people"));
+    assert!(unnamed.contains("\"cjk_runs\":{\""));
     // A pure-ASCII file has no record at all.
     assert!(!files.contains("draft-3gpp-collaboration-01.txt"));
 }

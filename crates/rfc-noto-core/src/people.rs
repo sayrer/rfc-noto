@@ -15,6 +15,8 @@ use quick_xml::events::{BytesStart, Event};
 use serde::{Deserialize, Serialize};
 use unicode_script::{Script, UnicodeScript};
 
+use crate::runs::RunCollector;
+
 /// The elements that describe one person.
 const PERSON_ELEMENTS: [&str; 2] = ["author", "contact"];
 
@@ -25,6 +27,10 @@ pub struct HanPerson {
     pub name: String,
     /// Han characters in the element: the name, and any organization or address under it.
     pub han: u64,
+    /// The CJK runs in the element (see [`crate::runs`]), each once, in order: the text
+    /// that is this person's.
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub runs: Vec<String>,
 }
 
 /// The people in `xml` whose elements contain Han characters and who have a name in Latin
@@ -49,40 +55,44 @@ pub fn han_people(xml: &str) -> Vec<HanPerson> {
             Event::Eof => break,
             Event::Start(start) => match &mut current {
                 Some((person, depth)) => {
-                    person.han += han_in_attributes(&start);
+                    person.attributes(&start);
                     *depth += 1;
                 }
                 None if is_person(&start) => current = Some((Person::from_element(&start), 0)),
                 None => {}
             },
             Event::Empty(start) => match &mut current {
-                Some((person, _)) => person.han += han_in_attributes(&start),
+                Some((person, _)) => person.attributes(&start),
                 None if is_person(&start) => {
                     people.extend(Person::from_element(&start).finish());
                 }
                 None => {}
             },
             Event::End(_) => match &mut current {
-                Some((_, depth)) if *depth > 0 => *depth -= 1,
+                Some((person, depth)) if *depth > 0 => {
+                    person.runs.end_run();
+                    *depth -= 1;
+                }
                 Some(_) => people.extend(current.take().and_then(|(person, _)| person.finish())),
                 None => {}
             },
             Event::Text(text) => {
                 if let Some((person, _)) = &mut current {
-                    person.han += han_count(&text);
+                    person.text(&text);
                 }
             }
             Event::CData(text) => {
                 if let Some((person, _)) = &mut current {
-                    person.han += han_count(&text);
+                    person.text(&text);
                 }
             }
-            // A character reference in text, such as `&#x5965;`.
+            // A character reference in text, such as `&#x5965;`. It continues the text
+            // around it.
             Event::GeneralRef(reference) => {
                 if let (Some((person, _)), Ok(Some(c))) =
                     (&mut current, reference.resolve_char_ref())
                 {
-                    person.han += u64::from(is_han(c));
+                    person.text(c.encode_utf8(&mut [0; 4]));
                 }
             }
             Event::Comment(_) | Event::Decl(_) | Event::PI(_) | Event::DocType(_) => {}
@@ -92,24 +102,51 @@ pub fn han_people(xml: &str) -> Vec<HanPerson> {
 }
 
 /// A person while their element is being read.
+#[derive(Default)]
 struct Person {
     name: Option<String>,
     han: u64,
+    runs: RunCollector,
 }
 
 impl Person {
     fn from_element(start: &BytesStart) -> Person {
-        Person {
+        let mut person = Person {
             name: latin_name(start),
-            han: han_in_attributes(start),
+            ..Person::default()
+        };
+        person.attributes(start);
+        person
+    }
+
+    /// The attribute values of the person's element or of one under it. Each is a text
+    /// of its own.
+    fn attributes(&mut self, start: &BytesStart) {
+        self.runs.end_run();
+        for (_, value) in attributes(start) {
+            self.text(&value);
+            self.runs.end_run();
         }
+    }
+
+    /// Text that continues what came before it.
+    fn text(&mut self, text: &str) {
+        self.han += han_count(text);
+        self.runs.push_str(text);
     }
 
     fn finish(self) -> Option<HanPerson> {
         let name = self.name?;
+        let mut runs = Vec::new();
+        for run in self.runs.finish() {
+            if !runs.contains(&run) {
+                runs.push(run);
+            }
+        }
         (self.han > 0).then_some(HanPerson {
             name,
             han: self.han,
+            runs,
         })
     }
 }
@@ -131,13 +168,6 @@ fn attributes(start: &BytesStart) -> Vec<(String, String)> {
             (attribute.key.0.to_string(), value)
         })
         .collect()
-}
-
-fn han_in_attributes(start: &BytesStart) -> u64 {
-    attributes(start)
-        .iter()
-        .map(|(_, value)| han_count(value))
-        .sum()
 }
 
 /// The person's name in Latin letters: the ASCII form of the full name if the element
@@ -179,12 +209,8 @@ fn is_latin_name(name: &str) -> bool {
         })
 }
 
-fn is_han(c: char) -> bool {
-    c.script() == Script::Han
-}
-
 fn han_count(text: &str) -> u64 {
-    text.chars().filter(|&c| is_han(c)).count() as u64
+    text.chars().filter(|c| c.script() == Script::Han).count() as u64
 }
 
 #[cfg(test)]
@@ -208,6 +234,23 @@ mod tests {
             <author fullname="奥 一穂" asciiFullname="Kazuho Oku"><organization>Fastly</organization></author>
         </front></rfc>"#;
         assert_eq!(people(xml), [person("Kazuho Oku", 3)]);
+    }
+
+    #[test]
+    fn the_runs_under_a_person_are_listed_once_each() {
+        let xml = r#"<author fullname="郑好棉" asciiFullname="Haomian Zheng">
+            <organization ascii="Huawei Technologies">华为技术有限公司</organization>
+            <address><postal><city ascii="Dongguan">东莞</city><country>中国</country></postal>
+            <email>x@example.com</email></address>
+            <organization>华为技术有限公司</organization>
+        </author>"#;
+        assert_eq!(
+            han_people(xml)[0].runs,
+            ["郑好棉", "华为技术有限公司", "东莞", "中国"]
+        );
+        // A character reference continues the run it is in; an element ends it.
+        let xml = r#"<author fullname="Kazuho Oku"><organization>奥&#x3000;一&#x7A42;<br/>東京</organization></author>"#;
+        assert_eq!(han_people(xml)[0].runs, ["奥　一穂", "東京"]);
     }
 
     #[test]

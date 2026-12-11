@@ -131,12 +131,28 @@ Han, the scanner parses the document (with `quick-xml`) and records every `<auth
 and the number of Han characters in the element, organization and address included:
 
 ```json
-"han_people":[{"name":"Kazuho Oku","han":3}]
+"han_people":[{"name":"Kazuho Oku","han":3,"runs":["奥 一穂"]}]
 ```
+
+`runs` is the CJK text in the element, as below.
 
 The name is `asciiFullname` if the element has one, else `fullname` or the initials and
 surname, whichever is written in Latin letters. A file that is not well-formed XML gives
 the people found before the first error.
+
+### Runs of CJK text
+
+For XML and HTML files with any CJK letters, the scanner also records each distinct run of
+CJK text and how often it occurs:
+
+```json
+"cjk_runs":{"奥 一穂":2,"東京タワー":1}
+```
+
+A run is a stretch of Han, Kana, Hangul and Bopomofo with nothing else in it but the
+punctuation written with them (`、。「」`, the ideographic space, fullwidth forms) and single
+spaces between two such characters. Markup ends a run, so a name in an attribute value is
+a run of its own. The font builder decides the language of each run by itself where it can.
 
 ## Building the fonts: `rfc-noto-fonts`
 
@@ -150,7 +166,8 @@ ignored. Each character is taken from the Regular face of one family:
 - its script's own family (`NotoSansHebrew`, `NotoSansArabic`, ..., or `NotoSerifTangut`);
 - Han, Kana, Hangul and CJK punctuation from one Noto Sans CJK region per document:
   Japanese if the document has Kana, Korean if Hangul, Traditional Chinese if Bopomofo.
-  Han alone goes by the people it belongs to and by the character set it fits (below);
+  Han goes by the run of text it is in, the people it belongs to and the character set
+  it fits (below), so one document can use more than one region;
 - arrows, box drawing, operators and other symbols from `NotoSansMono`, then
   `NotoSansMath`, `NotoSansSymbols`, `NotoSansSymbols2`. Mono is first because these
   mostly appear in fixed-width diagrams, where a proportional glyph breaks the alignment;
@@ -163,40 +180,55 @@ unassigned code points) are reported, not dropped silently.
 
 ### Whose Han it is
 
-A document with Han and no Kana or Hangul gives no sign of its language: 奥 一穂 is a
-Japanese name. Two things are used to tell, in this order.
+Han characters are shared by Chinese, Japanese and Korean, and each draws them
+differently, so Noto Sans CJK comes as a face per region. A document can hold more than
+one language: a Japanese name among Chinese ones, a Korean example beside a Japanese
+university. So the face is chosen for each run of CJK text (the scan's `cjk_runs`), and a
+character goes to the face of the runs it is found in.
 
-**The people it belongs to.** Each of the scan's `han_people` is classified by their Latin
-name as Japanese, Chinese, Korean or none of them ("Kazuho Oku" is Japanese), using the
-[cjk-name-origin](https://github.com/sayrer/cjk-name-origin) crate. Each recognised person
-votes with their Han characters, and the region with the most gets the document. A
-Japanese or Korean result settles the face. A Chinese one leaves Simplified or Traditional
-to the characters.
+Kana is always Japanese, Hangul Korean, and Bopomofo Traditional Chinese. For Han, a run
+decides for itself when it can:
 
-**The character set it fits.** Each language uses its own selection of Han, and had a
-national character set holding it: GB 2312 for Simplified Chinese, Big5 for Traditional
-Chinese, JIS X 0208 for Japanese. The face is the one whose set holds the most of the
-document's Han. A character in only one set decides alone (穂 is Japanese, 刘 Simplified
-Chinese), and so can two together: 学 is not Traditional and 嶋 is not Simplified, so
-青山学院大学 beside 大嶋 is Japanese. When sets tie, Simplified Chinese is preferred, then
-Traditional Chinese, then Japanese.
+1. **It has Kana, Hangul or Bopomofo in it.** 東京タワー is Japanese, 東京 included.
+2. **It is the text of a person whose name is recognised.** Each of the scan's `han_people`
+   is classified by their Latin name as Japanese, Chinese, Korean or none of them, using
+   the [cjk-name-origin](https://github.com/sayrer/cjk-name-origin) crate: 奥 一穂 beside
+   "Kazuho Oku" is Japanese. A Chinese name leaves Simplified or Traditional to the
+   characters.
+3. **Its Han fits only one national character set.** Each language uses its own selection
+   of Han, and had a character set holding it: GB 2312 for Simplified Chinese, Big5 for
+   Traditional Chinese, JIS X 0208 for Japanese. 穂 is only in the Japanese set and 刘 only
+   in the Simplified Chinese one. Two characters can decide together: 東 is not Simplified
+   and 学 is not Traditional, so 東京大学 is Japanese.
 
-Over the full download, of the document revisions that used to get the Simplified Chinese
-face for their Han:
+A run that cannot decide takes the document's face, found the same way from the whole
+document: Kana anywhere, then the people (each votes with their Han), then the one
+character set all its Han fits, then Hangul anywhere, then the set that holds the most
+(Simplified Chinese first when they tie, then Traditional Chinese, then Japanese).
+
+One font serves each character in a page, so a character found in runs of two languages
+goes to the one it is found in most.
+
+Over the full download, of the document revisions that would get the Simplified Chinese
+face if Han without Kana or Hangul were simply taken to be Chinese:
 
 | Now | Revisions | Decided by | Example |
 |---|---|---|---|
 | Japanese | 155 | a person's name | RFC 9000: 奥 一穂, Kazuho Oku |
-| Japanese | 42 | the characters | RFC 9345; `draft-ietf-iri-bidi-guidelines` |
-| Traditional Chinese | 94 | the characters | RFC 10073: 陳志華 |
+| Japanese | 45 | the characters | RFC 9345; `draft-ietf-iri-bidi-guidelines` |
+| Traditional Chinese | 91 | the characters | RFC 10073: 陳志華 |
+
+And 26 revisions of 12 documents get more than one face, where one face used to serve
+everything: `draft-duerst-eai-mailto` draws 青山学院大学 in the Japanese face and its
+Hangul example in the Korean one, and `draft-ietf-mailmaint-smtputf8-syntax` uses three.
 
 What this still gets wrong:
 
-- Han in all three sets with no person to go by stays Simplified Chinese, whatever it is.
+- Han in all three sets, in a run that is no recognised person's, takes the document's
+  face: Simplified Chinese if nothing in the document says otherwise.
 - Han in the Traditional Chinese and Japanese sets but not the Simplified one goes to
   Traditional Chinese. Most such documents are Chinese, but 宮崎駿 in RFC 10050 is not.
-- One face serves a whole document, so a document naming both a Japanese and a Chinese
-  person draws one of them in the other's face.
+- A character used in both a Japanese and a Chinese run is drawn in one face for both.
 
 ### The triangle
 
@@ -223,6 +255,10 @@ fonts.uncovered;            // characters no family has
 // When the Han characters are known to be someone's:
 use rfc_noto_fonts::names::name_region;
 let fonts = maker.fonts_for_region(text.chars().map(u32::from), name_region("Kazuho Oku"))?;
+
+// When the document's runs of CJK text and its people are known, as from the scan:
+// a face for each run.
+let fonts = maker.fonts_for_text(text.chars().map(u32::from), &cjk_text)?;
 ```
 
 Each font's character map holds exactly the characters listed, which the library checks

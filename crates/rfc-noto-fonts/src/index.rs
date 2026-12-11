@@ -9,7 +9,7 @@ use skrifa::{FontRef, MetadataProvider};
 use unicode_script::{Script, UnicodeScript};
 
 use crate::Error;
-use crate::hanset::han_face;
+use crate::cjk::CjkFaces;
 
 /// One family's Regular face.
 pub struct Family {
@@ -170,9 +170,14 @@ impl FontIndex {
     pub(crate) fn assign(
         &self,
         codepoints: &[u32],
-        han: Option<HanRegion>,
+        faces: &CjkFaces,
     ) -> (BTreeMap<usize, Vec<u32>>, Vec<u32>) {
-        let cjk = self.cjk_family(codepoints, han);
+        // The CJK face a character goes with, if the document gives it one.
+        let cjk = |codepoint: u32, script: Script| {
+            faces
+                .face(codepoint, script)
+                .and_then(|face| self.family_index(&format!("{CJK_DIR}{face}")))
+        };
         let mut assigned: BTreeMap<usize, Vec<u32>> = BTreeMap::new();
         let mut uncovered = Vec::new();
         let mut shared = Vec::new();
@@ -189,6 +194,7 @@ impl FontIndex {
                 shared.push(codepoint);
                 continue;
             }
+            let cjk = cjk(codepoint, script);
             let family = self
                 .script_family(codepoint, script, cjk)
                 .or_else(|| self.any_covering(codepoint, cjk));
@@ -200,6 +206,7 @@ impl FontIndex {
 
         let document_families: Vec<usize> = assigned.keys().copied().collect();
         for codepoint in shared {
+            let cjk = cjk(codepoint, Script::Common);
             let family = self
                 .first_covering(codepoint, &SYMBOL_FAMILIES)
                 .or_else(|| {
@@ -220,33 +227,6 @@ impl FontIndex {
         uncovered.sort_unstable();
         uncovered.dedup();
         (assigned, uncovered)
-    }
-
-    /// The CJK face for a document: Kana means Japanese, Hangul Korean, Bopomofo
-    /// Traditional Chinese. Han alone goes by `han`, what the people it belongs to say,
-    /// and by which national character set the characters fit (see [`han_face`]). `None`
-    /// when the document has no CJK script at all.
-    fn cjk_family(&self, codepoints: &[u32], han: Option<HanRegion>) -> Option<usize> {
-        let characters = || codepoints.iter().filter_map(|&c| char::from_u32(c));
-        let han_only = han_face(characters().filter(|c| c.script() == Script::Han), han);
-        let mut best: Option<(&str, u8)> = None;
-        for script in codepoints
-            .iter()
-            .filter_map(|&codepoint| char::from_u32(codepoint))
-            .map(|c| c.script())
-        {
-            let candidate = match script {
-                Script::Hiragana | Script::Katakana => ("jp", 3),
-                Script::Hangul => ("kr", 2),
-                Script::Bopomofo => ("tc", 1),
-                Script::Han => (han_only, 0),
-                _ => continue,
-            };
-            if best.is_none_or(|(_, rank)| candidate.1 > rank) {
-                best = Some(candidate);
-            }
-        }
-        best.and_then(|(region, _)| self.family_index(&format!("{CJK_DIR}{region}")))
     }
 
     /// The family for the character's script, if it exists and has the glyph.
@@ -285,9 +265,10 @@ impl FontIndex {
             .find(|&index| self.families[index].covers(codepoint))
     }
 
-    /// Any family with the glyph, in name order, with the emoji font last. Of the CJK faces only one is considered:
-    /// the document's own, or the default region when the document has no CJK script but
-    /// still uses a character only those faces have (a fullwidth digit, for example).
+    /// Any family with the glyph, in name order, with the emoji font last. Of the CJK
+    /// faces only one is considered: the one the document gives the character, or the
+    /// default region when the document has no CJK script but still uses a character
+    /// only those faces have (a fullwidth digit, for example).
     fn any_covering(&self, codepoint: u32, cjk: Option<usize>) -> Option<usize> {
         let cjk = cjk.or_else(|| self.family_index(&format!("{CJK_DIR}{DEFAULT_CJK_REGION}")));
         self.families

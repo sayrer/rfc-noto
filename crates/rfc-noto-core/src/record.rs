@@ -8,6 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::doc::{Format, Source};
 use crate::people::HanPerson;
+use crate::runs::RunCounts;
 
 /// Codepoint to number of occurrences, ordered by codepoint.
 pub type CharCounts = BTreeMap<u32, u64>;
@@ -33,6 +34,10 @@ pub struct FileRecord {
     /// tell the font builder whose language the Han is. Left out when there are none.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub han_people: Vec<HanPerson>,
+    /// XML and HTML only: each distinct run of CJK text and how often it occurs, as
+    /// `{"奥 一穂": 2}`. Left out when there are none.
+    #[serde(skip_serializing_if = "RunCounts::is_empty", default)]
+    pub cjk_runs: RunCounts,
 }
 
 /// Every non-ASCII character of a document, over all its revisions and formats.

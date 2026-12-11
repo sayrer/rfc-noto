@@ -24,6 +24,7 @@
 //! of the page template, present in nearly every document, and is served by one shared
 //! font (`fonts/noto-sans-triangle.woff2`) instead.
 
+pub mod cjk;
 mod hanset;
 mod index;
 pub mod names;
@@ -33,6 +34,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
+use cjk::CjkFaces;
+pub use cjk::CjkText;
 pub use index::{Family, FontIndex, HanRegion};
 pub use ranges::unicode_range;
 
@@ -160,14 +163,32 @@ impl FontMaker {
 
     /// As [`FontMaker::fonts_for`], for a document whose Han characters are known to be
     /// `han`'s (see [`names::han_region`]). That decides the face they are cut from when
-    /// the characters do not: Kana still means Japanese, and Hangul Korean.
+    /// the characters do not: Kana still means Japanese.
     pub fn fonts_for_region(
         &self,
         codepoints: impl IntoIterator<Item = u32>,
         han: Option<HanRegion>,
     ) -> Result<DocFonts, Error> {
         let unusual = self.unusual(codepoints);
-        let (assigned, uncovered) = self.index.assign(&unusual, han);
+        let faces = CjkFaces::of_document(&unusual, han);
+        self.fonts(&unusual, &faces)
+    }
+
+    /// As [`FontMaker::fonts_for`], for a document whose CJK text is known, not just its
+    /// characters: the face is chosen for each run of text, so a document can draw a
+    /// Japanese name and a Chinese one each in its own face. See [`cjk`].
+    pub fn fonts_for_text(
+        &self,
+        codepoints: impl IntoIterator<Item = u32>,
+        text: &CjkText,
+    ) -> Result<DocFonts, Error> {
+        let unusual = self.unusual(codepoints);
+        let faces = CjkFaces::of_text(&unusual, text);
+        self.fonts(&unusual, &faces)
+    }
+
+    fn fonts(&self, unusual: &[u32], faces: &CjkFaces) -> Result<DocFonts, Error> {
+        let (assigned, uncovered) = self.index.assign(unusual, faces);
         let mut fonts = Vec::with_capacity(assigned.len());
         for (family, codepoints) in assigned {
             let woff2 = self.subset(family, &codepoints)?;

@@ -18,8 +18,8 @@ use clap::Parser;
 use rayon::prelude::*;
 use rfc_noto_core::decode::FALLBACK_LABEL;
 use rfc_noto_core::{
-    CharCounts, DocId, DocRecord, FileRecord, Format, HanPerson, Source, count_non_ascii, decode,
-    format_codepoint, han_people,
+    CharCounts, DocId, DocRecord, FileRecord, Format, HanPerson, RunCounts, Source, cjk_runs,
+    count_non_ascii, decode, format_codepoint, han_people, is_cjk_letter,
 };
 use unicode_script::{Script, UnicodeScript};
 
@@ -177,6 +177,7 @@ fn scan_file(data: &Path, input: &Input) -> Result<Scanned> {
             format: input.format,
             encoding: decoded.encoding.to_string(),
             han_people: han_people_of(input.format, &decoded.text, &chars),
+            cjk_runs: cjk_runs_of(input.format, &decoded.text, &chars),
             chars,
         });
     }
@@ -196,6 +197,22 @@ fn han_people_of(format: Format, text: &str, chars: &CharCounts) -> Vec<HanPerso
         han_people(text)
     } else {
         Vec::new()
+    }
+}
+
+/// The CJK runs of an XML or HTML file. Plain text is left out, as the font builder
+/// leaves it out.
+fn cjk_runs_of(format: Format, text: &str, chars: &CharCounts) -> RunCounts {
+    let has_cjk = || {
+        chars
+            .keys()
+            .filter_map(|&codepoint| char::from_u32(codepoint))
+            .any(is_cjk_letter)
+    };
+    if format.is_markup() && has_cjk() {
+        cjk_runs(text, true)
+    } else {
+        RunCounts::new()
     }
 }
 

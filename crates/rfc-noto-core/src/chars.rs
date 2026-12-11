@@ -56,7 +56,7 @@ pub fn count_non_ascii(text: &str, markup: bool, counts: &mut CharCounts) {
 
 /// Index just past the `-->` closing a comment that starts at `start`, if `start` opens
 /// one and it is closed.
-fn comment_end(bytes: &[u8], start: usize) -> Option<usize> {
+pub(crate) fn comment_end(bytes: &[u8], start: usize) -> Option<usize> {
     const OPEN: &[u8] = b"<!--";
     const CLOSE: &[u8] = b"-->";
     let body = bytes[start..].strip_prefix(OPEN)?;
@@ -66,7 +66,7 @@ fn comment_end(bytes: &[u8], start: usize) -> Option<usize> {
 
 /// Index of the `;` closing a reference that starts at `start`, if one is close enough
 /// and nothing that cannot be part of a reference comes first.
-fn reference_end(bytes: &[u8], start: usize) -> Option<usize> {
+pub(crate) fn reference_end(bytes: &[u8], start: usize) -> Option<usize> {
     let limit = bytes.len().min(start + 1 + MAX_REFERENCE_LEN);
     for (offset, &b) in bytes[start + 1..limit].iter().enumerate() {
         match b {

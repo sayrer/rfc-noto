@@ -6,7 +6,7 @@ mod common;
 use common::{fonts_for, maker, mapped, parse, summary, unwoff2};
 use rfc_noto_core::HanPerson;
 use rfc_noto_fonts::names::han_region;
-use rfc_noto_fonts::{HanRegion, TRIANGLE};
+use rfc_noto_fonts::{CjkText, HanRegion, TRIANGLE};
 use skrifa::MetadataProvider;
 
 #[test]
@@ -109,6 +109,7 @@ fn han_alone_follows_the_people_it_belongs_to() {
     let japanese = han_region(&[HanPerson {
         name: "Kazuho Oku".to_string(),
         han: 3,
+        runs: Vec::new(),
     }]);
     assert_eq!(japanese, Some(HanRegion::Japanese));
     assert_eq!(region("\u{5b57}", japanese), ["NotoSansCJKjp"]);
@@ -129,14 +130,46 @@ fn han_alone_follows_the_people_it_belongs_to() {
     );
     assert_eq!(region("\u{9673}", japanese), ["NotoSansCJKjp"]);
     assert_eq!(region("\u{5218}", japanese), ["NotoSansCJKjp"]);
-    // What the characters themselves say still comes first.
+    // Kana anywhere in the document still comes first.
     assert_eq!(
         region("\u{5b57}\u{30ab}", Some(HanRegion::Chinese)),
         ["NotoSansCJKjp"]
     );
+    // Hangul does not: it is Korean itself, and the Han stays its people's.
     assert_eq!(
         region("\u{5b57}\u{d55c}", Some(HanRegion::Japanese)),
-        ["NotoSansCJKkr"]
+        ["NotoSansCJKjp", "NotoSansCJKkr"]
+    );
+}
+
+#[test]
+fn each_run_of_text_gets_its_own_face() {
+    // A Japanese university and a Korean example in one document, as in
+    // draft-duerst-eai-mailto, and a Chinese name beside a Japanese one.
+    let text = |runs: &[&str]| CjkText {
+        runs: runs.iter().map(|run| (run.to_string(), 1)).collect(),
+        people: Vec::new(),
+    };
+    let fonts = |runs: &[&str]| {
+        let codepoints = runs.concat().chars().map(u32::from).collect::<Vec<_>>();
+        match maker().fonts_for_text(codepoints, &text(runs)) {
+            Ok(fonts) => fonts,
+            Err(error) => panic!("fonts for {runs:?}: {error}"),
+        }
+    };
+    assert_eq!(
+        summary(&fonts(&["\u{7a42}\u{4e00}", "\u{5b57}\u{d55c}"])),
+        [
+            ("NotoSansCJKjp", "\u{4e00}\u{7a42}".to_string()),
+            ("NotoSansCJKkr", "\u{5b57}\u{d55c}".to_string())
+        ]
+    );
+    assert_eq!(
+        summary(&fonts(&["\u{5218}", "\u{7a42}", "\u{9673}\u{30ab}"])),
+        [
+            ("NotoSansCJKjp", "\u{30ab}\u{7a42}\u{9673}".to_string()),
+            ("NotoSansCJKsc", "\u{5218}".to_string())
+        ]
     );
 }
 

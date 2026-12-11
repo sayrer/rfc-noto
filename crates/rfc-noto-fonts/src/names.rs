@@ -53,6 +53,7 @@ mod tests {
         HanPerson {
             name: name.to_string(),
             han,
+            runs: Vec::new(),
         }
     }
 

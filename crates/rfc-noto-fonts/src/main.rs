@@ -18,9 +18,8 @@ use std::sync::Arc;
 use anyhow::{Context, Result, bail};
 use clap::Parser;
 use rayon::prelude::*;
-use rfc_noto_core::{FileRecord, Format, HanPerson, Source, format_codepoint};
-use rfc_noto_fonts::names::han_region;
-use rfc_noto_fonts::{DocFonts, FontMaker};
+use rfc_noto_core::{FileRecord, Format, Source, format_codepoint};
+use rfc_noto_fonts::{CjkText, DocFonts, FontMaker};
 use serde::Serialize;
 use unicode_script::UnicodeScript;
 
@@ -97,8 +96,7 @@ fn main() -> Result<()> {
     let results: Vec<(&DocKey, Result<DocFonts, rfc_noto_fonts::Error>)> = docs
         .par_iter()
         .map(|(key, document)| {
-            let han = han_region(&document.han_people);
-            let fonts = maker.fonts_for_region(document.codepoints.iter().copied(), han);
+            let fonts = maker.fonts_for_text(document.codepoints.iter().copied(), &document.cjk);
             (key, fonts)
         })
         .collect();
@@ -186,8 +184,8 @@ fn main() -> Result<()> {
 #[derive(Default)]
 struct Document {
     codepoints: BTreeSet<u32>,
-    /// The people of its XML whose entries contain Han characters.
-    han_people: Vec<HanPerson>,
+    /// Its runs of CJK text, and the people of its XML whose entries contain Han.
+    cjk: CjkText,
 }
 
 /// Every document revision's characters, merged over its XML and HTML files. Plain-text
@@ -208,7 +206,10 @@ fn document_characters(path: &Path) -> Result<BTreeMap<DocKey, Document>> {
             .entry((record.source, record.doc, record.rev))
             .or_default();
         document.codepoints.extend(record.chars.keys().copied());
-        document.han_people.extend(record.han_people);
+        document.cjk.people.extend(record.han_people);
+        for (run, count) in record.cjk_runs {
+            *document.cjk.runs.entry(run).or_insert(0) += count;
+        }
     }
     Ok(docs)
 }
